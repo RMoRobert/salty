@@ -28,6 +28,11 @@ struct MainView: View {
     /// Links an App Intent asked the app to open (Open Recipe, Import Recipe from Web); see `SaltyLinkInbox`.
     @State private var linkInbox = SaltyLinkInbox.shared
 
+    #if os(iOS)
+    /// Fires as the share extension leaves a page in `ImportInbox`; see `ImportInboxWatcher`.
+    @State private var importInboxWatcher = ImportInboxWatcher.shared
+    #endif
+
     // Raised when a user-initiated sync stopped because this device isn't connected to the server yet.
     // Hosted here rather than at each trigger so pull-to-refresh, the "Last synced" footer and the Sync
     // Now menu command all get the same prompt -- the same one Settings uses, so the app asks for a
@@ -103,11 +108,13 @@ struct MainView: View {
             }
             #if os(iOS)
             // Pages shared to Salty from the share sheet wait in `ImportInbox` (the extension can't open
-            // the app itself). Opened one at a time: when the app comes to the front, then as each
-            // import closes.
-            .onChange(of: scenePhase) { _, phase in
+            // the app itself). Opened one at a time: when the app comes to the front (`initial`, in case
+            // the scene is already active on the first pass), as the extension drops one in while the
+            // app is in front beside it, then as each import closes.
+            .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { openNextSharedPage() }
             }
+            .onChange(of: importInboxWatcher.appendCount) { openNextSharedPage() }
             .onChange(of: viewModel.isWebImporterPresented) { _, isUp in
                 if !isUp { openNextSharedPage() }
             }

@@ -11,8 +11,9 @@ import Foundation
 import UniformTypeIdentifiers
 
 enum SharedPage {
-    /// The first attachment that is a URL, or failing that, text that reads as one (some browsers share
-    /// the address as plain text). Nil when nothing shared is a web address; the caller tells the user.
+    /// The first attachment that is a URL. Nil when none is (a file, say); the caller tells the user.
+    /// Only URL attachments: the activation rule in Info.plist offers the extension for web URLs alone,
+    /// so an address shared as plain text never reaches it.
     @MainActor
     static func url(in context: NSExtensionContext?) async -> URL? {
         let items = (context?.inputItems as? [NSExtensionItem]) ?? []
@@ -20,11 +21,6 @@ enum SharedPage {
 
         for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
             if let url = await load(provider, as: .url) {
-                return url
-            }
-        }
-        for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
-            if let url = await load(provider, as: .plainText) {
                 return url
             }
         }
@@ -48,18 +44,14 @@ enum SharedPage {
         case let url as URL:
             return url
         case let data as Data:
-            // A URL attachment can arrive as its bytes, and text as UTF-8.
-            return String(data: data, encoding: .utf8).flatMap(Self.url(fromText:))
-        case let text as String:
-            return url(fromText: text)
+            // A URL attachment can arrive as its address's UTF-8 bytes.
+            guard let text = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty, !text.contains(where: \.isWhitespace) else {
+                return nil
+            }
+            return URL(string: text)
         default:
             return nil
         }
-    }
-
-    private static func url(fromText text: String) -> URL? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace) else { return nil }
-        return URL(string: trimmed)
     }
 }

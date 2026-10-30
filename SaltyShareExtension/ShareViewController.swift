@@ -65,7 +65,12 @@ final class ShareViewController: UIViewController {
         }
     }
 
+    /// Once only: Done and the auto-dismiss can both get here, and the request completes just once.
+    private var didFinish = false
+
     private func finish() {
+        guard !didFinish else { return }
+        didFinish = true
         extensionContext?.completeRequest(returningItems: nil)
     }
 }

@@ -28,12 +28,25 @@ enum ImportInbox {
         appGroupID.flatMap { UserDefaults(suiteName: $0) }
     }
 
+    /// The Darwin notification `append` posts, so an app that is already in front learns of the page at
+    /// once: in iPad Split View or Stage Manager its scene never leaves `.active` while the share sheet
+    /// runs, and App Group `UserDefaults` posts no `didChangeNotification` for another process's writes.
+    /// Named after the group, so Debug and Release builds don't wake each other. See `ImportInboxWatcher`.
+    static var didAppendNotificationName: String? {
+        appGroupID.map { "\($0).importInboxDidAppend" }
+    }
+
     /// Queues a page for the app to open. Called by the share extension.
     static func append(_ page: URL) {
         guard let defaults else { return }
         var pages = defaults.stringArray(forKey: pagesKey) ?? []
         pages.append(page.absoluteString)
         defaults.set(pages, forKey: pagesKey)
+        if let name = didAppendNotificationName {
+            CFNotificationCenterPostNotification(
+                CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true
+            )
+        }
     }
 
     /// Removes and returns the page that has waited longest, or nil when none is waiting.

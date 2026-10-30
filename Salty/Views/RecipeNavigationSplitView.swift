@@ -1240,6 +1240,9 @@ private struct RootPresentationsModifier: ViewModifier {
             openWindow(id: "create-recipe-from-web-window", value: page)
             #else
             activeSheet = .createFromWeb(startURL: page)
+            // Marked up now rather than when the `activeSheet` change below is seen: a second inbox
+            // page arriving in between would otherwise pass `MainView`'s guard and replace this one.
+            viewModel.isWebImporterPresented = true
             #endif
         }
         #if !os(macOS)

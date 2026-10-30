@@ -7,8 +7,8 @@
 //  item", so it is also what Spotlight would use once recipes are indexed there.
 //
 //  The system brings the app forward before perform() runs, in the app's process; perform() then
-//  leaves the recipe's link in `SaltyLinkInbox`, and the frontmost main window opens it as it would
-//  a pasted private link. (Returning `OpenURLIntent` on the link is refused for a custom scheme, and
+//  hands the recipe's link to `SaltyLinkInbox.open`, and a main window opens it as it would a pasted
+//  private link. (Returning `OpenURLIntent` on the link is refused for a custom scheme, and
 //  `URLRepresentableIntent`, which would need no perform() at all, takes universal links only.)
 //
 
@@ -30,7 +30,7 @@ struct OpenRecipeIntent: OpenIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        SaltyLinkInbox.shared.request(.recipe(id: target.id))
+        SaltyLinkInbox.open(.recipe(id: target.id))
         return .result()
     }
 }

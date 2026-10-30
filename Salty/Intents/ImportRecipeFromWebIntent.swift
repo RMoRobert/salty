@@ -5,10 +5,10 @@
 //  The "Import Recipe from Web" action in Shortcuts (and so Siri and Spotlight): takes a page's
 //  address and opens Web Import on it. On iOS this is the supported way to put Salty in the share
 //  sheet -- a one-action shortcut set to accept URLs from the share sheet -- since a share extension
-//  isn't allowed to open its app. The system brings the app forward, then perform() leaves the
-//  page's `salty://import` link in `SaltyLinkInbox` for the frontmost window, which opens it exactly
-//  as it opens the link a bookmarklet sends -- one entry point to keep working. (It used to return
-//  `OpenURLIntent` on that link, which Shortcuts refuses for a custom scheme; see SaltyLinkInbox.)
+//  isn't allowed to open its app. The system brings the app forward, then perform() hands the page's
+//  `salty://import` link to `SaltyLinkInbox.open`, and a main window opens it exactly as it opens the
+//  link a bookmarklet sends -- one entry point to keep working. (It used to return `OpenURLIntent` on
+//  that link, which Shortcuts refuses for a custom scheme; see SaltyLinkInbox.)
 //
 
 import AppIntents
@@ -40,7 +40,7 @@ struct ImportRecipeFromWebIntent: AppIntent {
         guard let link = SaltyURL.importLink(for: page) else {
             throw NotAWebPageError()
         }
-        SaltyLinkInbox.shared.request(link)
+        SaltyLinkInbox.open(link)
         return .result()
     }
 }
