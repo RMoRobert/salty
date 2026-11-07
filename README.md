@@ -22,7 +22,7 @@ which are small enough to live in the database).
 
 ### Building and Targets
 
-Saltly is typically built using the latest XCode on the latest or nearly latest macOS (excluding betas), currently XCode 26 on macOS Tahoe (26). Salty should run and build on, at least, macOS 15 or 26 and iOS 18 or 26.
+Salty is typically built using the latest XCode on the latest or nearly latest macOS (excluding betas), currently XCode 27 on macOS 27, though it will likely build on macOS 26 (and older versions on macOS 15, though this has not been retested recently). For running, Salty currently targets macOS 15 or later and iOS 18 or later, though some specific features are not supported on older OS versions and testing is typically done mostly on current releases.
 
 # License
 
