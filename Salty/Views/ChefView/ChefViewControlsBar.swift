@@ -19,6 +19,7 @@ import SaltyCore
 
 struct ChefViewControlsBar: View {
     @Bindable var viewModel: ChefViewModel
+    let speaker: ChefStepSpeaker
 
     #if !os(macOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -46,7 +47,10 @@ struct ChefViewControlsBar: View {
 
             Spacer(minLength: 0)
 
-            progress
+            HStack {
+                progress
+                ChefReadStepButton(viewModel: viewModel, speaker: speaker)
+            }
 
             Spacer(minLength: 0)
 

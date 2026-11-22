@@ -339,4 +339,78 @@ struct ChefViewModelTests {
 
         #expect(!viewModel.isConfirmingMarkAsMade)
     }
+
+    // MARK: - Voice commands
+
+    /// A spoken "next" is the Next button: it completes the step it leaves.
+    @Test func voiceNextActsLikeTheNextButton() {
+        let viewModel = makeViewModel()
+        let first = viewModel.cookableSteps[0]
+
+        #expect(viewModel.perform(.next))
+
+        #expect(viewModel.currentStep?.number == 2)
+        #expect(viewModel.isCompleted(first))
+    }
+
+    @Test func voicePreviousOnTheFirstStepReportsNothingDone() {
+        let viewModel = makeViewModel()
+        #expect(!viewModel.perform(.previous))
+        #expect(viewModel.currentStep?.number == 1)
+    }
+
+    @Test func voiceStepNumberCountsOnlyNumberedSteps() {
+        let viewModel = makeViewModel()
+
+        // Step 3 is the fifth direction row: two headings come before it.
+        #expect(viewModel.perform(.goToStep(3)))
+
+        #expect(viewModel.currentStep?.text == "Shape the loaf.")
+        #expect(viewModel.completedStepCount == 0)
+    }
+
+    @Test func voiceStepNumberOutOfRangeChangesNothing() {
+        let viewModel = makeViewModel()
+        #expect(!viewModel.perform(.goToStep(9)))
+        #expect(viewModel.currentStep?.number == 1)
+    }
+
+    @Test func voiceNextAfterTheLastStepIsDoneReportsNothingDone() {
+        let viewModel = makeViewModel()
+        _ = viewModel.perform(.goToStep(4))
+        #expect(viewModel.perform(.next))
+        #expect(!viewModel.perform(.next))
+    }
+
+    /// Step 1 opens the "For the Dough" section, so its heading is read before it.
+    @Test func readingTheFirstStepOfASectionIncludesItsHeading() {
+        let viewModel = makeViewModel()
+        #expect(viewModel.readAloudText == "Step 1 of 4. For the Dough. Mix the flour and water.")
+    }
+
+    @Test func readingAStepInsideASectionLeavesTheHeadingOut() {
+        let viewModel = makeViewModel()
+        _ = viewModel.perform(.goToStep(2))
+        #expect(viewModel.readAloudText == "Step 2 of 4. Knead for ten minutes.")
+    }
+
+    @Test func readingAddsAFullStopOnlyWhereOneIsMissing() {
+        let recipe = Recipe(
+            id: "recipe-2", name: "Toast",
+            directions: [Direction(id: "d0", text: "Toast the bread")]
+        )
+        #expect(makeViewModel(recipe: recipe).readAloudText == "Step 1 of 1. Toast the bread.")
+    }
+
+    @Test func readStepIsNotAStepCommand() {
+        let viewModel = makeViewModel()
+        #expect(!viewModel.perform(.readStep))
+        #expect(!viewModel.hasProgress)
+    }
+
+    @Test func stopListeningIsNotAStepCommand() {
+        let viewModel = makeViewModel()
+        #expect(!viewModel.perform(.stopListening))
+        #expect(!viewModel.hasProgress)
+    }
 }

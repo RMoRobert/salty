@@ -25,6 +25,9 @@ struct ChefView: View {
 
     @AppStorage(ChefViewDisplayStyle.storageKey) private var displayStyle: ChefViewDisplayStyle = .continuous
     @AppStorage(ChefViewTextSize.storageKey) private var textSizeLevel = ChefViewTextSize.defaultLevel
+    @AppStorage(ChefVoiceSupport.enabledStorageKey) private var isVoiceCommandsEnabled = false
+    /// Reads steps aloud, for the speaker button and the "read step" voice command.
+    @State private var speaker = ChefStepSpeaker()
 
     #if !os(macOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -65,7 +68,11 @@ struct ChefView: View {
                 viewModel: viewModel,
                 displayStyle: $displayStyle,
                 textSizeLevel: $textSizeLevel,
+                isVoiceCommandsEnabled: $isVoiceCommandsEnabled,
+                isCompact: isCompact,
                 showsIngredientsButton: isCompact && viewModel.recipe != nil,
+                // Only where there are steps to command, and only on systems that can listen.
+                showsVoiceCommandsButton: ChefVoiceSupport.isAvailable && !viewModel.steps.isEmpty,
                 onDone: { dismiss() }
             )
             Divider()
@@ -111,6 +118,7 @@ struct ChefView: View {
             #endif
         }
         .onDisappear {
+            speaker.stop()
             if let sleepHold {
                 ScreenSleepBlocker.shared.release(sleepHold)
                 self.sleepHold = nil
@@ -192,9 +200,14 @@ struct ChefView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .dynamicTypeSize(textSize)
                     Divider()
-                    ChefViewControlsBar(viewModel: viewModel)
+                    ChefViewControlsBar(viewModel: viewModel, speaker: speaker)
                 }
             }
+            // On the step area rather than the whole view: voice commands exist only where there
+            // are steps, and the status strip belongs just under the header.
+            .chefVoiceCommands(viewModel: viewModel, speaker: speaker, isEnabled: $isVoiceCommandsEnabled)
+            // A reading belongs to the step it was about; moving on cuts it off.
+            .onChange(of: viewModel.currentStep?.id) { speaker.stop() }
         }
     }
 

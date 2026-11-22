@@ -15,14 +15,26 @@ struct ChefViewHeaderBar: View {
     @Bindable var viewModel: ChefViewModel
     @Binding var displayStyle: ChefViewDisplayStyle
     @Binding var textSizeLevel: Int
+    @Binding var isVoiceCommandsEnabled: Bool
+    /// iPhone-width layout. The bar has no room to spare there: with every control showing it was
+    /// wider than a 390 pt screen and pushed the whole of Chef View off both edges. So at compact
+    /// width the display-style button goes (More ▸ Display offers the same choice), the recipe name
+    /// goes (it never had room — it only ever showed as a stray "B…"), and the gaps tighten, which
+    /// leaves room down to a 375 pt iPhone.
+    let isCompact: Bool
     /// True at compact width, where the ingredients live behind a drawer rather than a pane.
     let showsIngredientsButton: Bool
+    /// True on OS 26+ hardware that can listen, for a recipe with steps (see ChefVoiceSupport).
+    let showsVoiceCommandsButton: Bool
     let onDone: () -> Void
 
     @State private var isTextSizePopoverShowing = false
+    #if DEBUG
+    @AppStorage(ChefVoiceSupport.diagnosticsStorageKey) private var showsVoiceDiagnostics = false
+    #endif
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: isCompact ? 8 : 12) {
             #if !os(macOS)
             Button("Done", action: onDone)
                 .buttonStyle(.bordered)
@@ -42,27 +54,35 @@ struct ChefViewHeaderBar: View {
 
             Spacer(minLength: 8)
 
-            Text(viewModel.recipeName)
-                .font(.headline)
-                .lineLimit(1)
-                .truncationMode(.tail)
+            if !isCompact {
+                Text(viewModel.recipeName)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
 
-            Spacer(minLength: 8)
+                Spacer(minLength: 8)
+            }
+
+            if showsVoiceCommandsButton {
+                ChefVoiceCommandsToggle(isOn: $isVoiceCommandsEnabled)
+            }
 
             textSizeControl
 
-            Button {
-                withAnimation(.smooth) {
-                    displayStyle = displayStyle.toggled
+            if !isCompact {
+                Button {
+                    withAnimation(.smooth) {
+                        displayStyle = displayStyle.toggled
+                    }
+                } label: {
+                    Label(displayStyle.toggled.displayName, systemImage: symbol(for: displayStyle.toggled))
+                        .chefHeaderIcon()
                 }
-            } label: {
-                Label(displayStyle.toggled.displayName, systemImage: symbol(for: displayStyle.toggled))
-                    .chefHeaderIcon()
+                .buttonStyle(.bordered)
+                #if os(macOS)
+                .help("Show \(displayStyle.toggled.displayName)")
+                #endif
             }
-            .buttonStyle(.bordered)
-            #if os(macOS)
-            .help("Show \(displayStyle.toggled.displayName)")
-            #endif
 
             moreMenu
         }
@@ -133,6 +153,13 @@ struct ChefViewHeaderBar: View {
                 }
             }
             .disabled(!viewModel.hasProgress)
+
+            #if DEBUG
+            if showsVoiceCommandsButton {
+                Divider()
+                Toggle("Voice Diagnostics", systemImage: "waveform.badge.magnifyingglass", isOn: $showsVoiceDiagnostics)
+            }
+            #endif
         } label: {
             Label("More", systemImage: isLiquidGlassAvailable() ? "ellipsis" : "ellipsis.circle")
                 .chefHeaderIcon()

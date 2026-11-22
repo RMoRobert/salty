@@ -215,6 +215,54 @@ final class ChefViewModel {
         return cookableSteps.count(where: { completed.contains($0.id) })
     }
 
+    // MARK: - Voice commands
+
+    /// Carries out a spoken step command through the same methods the buttons use, so a voice
+    /// "next" checks off the step it leaves exactly as tapping Next does.
+    ///
+    /// Returns false when there was nothing to do (already on the first step, no step with that
+    /// number), so the caller can say it heard the command but couldn't act on it. `.readStep` and
+    /// `.stopListening` aren't step commands: Chef View's voice layer handles them (reading aloud
+    /// via `readAloudText`), and they always return false here.
+    @discardableResult
+    func perform(_ command: ChefVoiceCommand) -> Bool {
+        switch command {
+        case .next:
+            guard canAdvance else { return false }
+            goToNextStep()
+            return true
+        case .previous:
+            guard canGoToPreviousStep else { return false }
+            goToPreviousStep()
+            return true
+        case .goToStep(let number):
+            guard let step = cookableSteps.first(where: { $0.number == number }) else { return false }
+            select(step)
+            return true
+        case .readStep, .stopListening:
+            return false
+        }
+    }
+
+    /// What reading the current step aloud says: "Step 3 of 9", the section heading when this step
+    /// opens a section, then the step itself. Nil when there's no step to read.
+    var readAloudText: String? {
+        guard let step = currentStep, let progress = currentStepProgressLabel else { return nil }
+        var parts = [progress]
+        if let rowBefore = steps.last(where: { $0.id < step.id }), rowBefore.isHeading {
+            parts.append(rowBefore.text)
+        }
+        parts.append(step.text)
+        // Each part ends in a full stop so the synthesizer pauses between them, without doubling a
+        // step's own closing punctuation.
+        return parts
+            .map { part in
+                guard let last = part.last, !".!?:".contains(last) else { return part }
+                return part + "."
+            }
+            .joined(separator: " ")
+    }
+
     // MARK: - Ingredients
 
     var ingredients: [Ingredient] { recipe?.ingredients ?? [] }

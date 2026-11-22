@@ -175,85 +175,183 @@ classic trap where editing a scheduled dinner mutates the template you copied it
 
 ## Feature 2 — Cookbook
 
-An ordered, optionally chaptered collection of recipes for viewing / printing / exporting
-(PDF), with title/author/TOC and per-recipe formatting options. **This is mostly a
-presentation feature layered on the existing HTML/print pipeline** — the heavy lifting
-(`RecipeToHtml`, `RecipeHtmlTheme`, `HTMLExportOptions`, `WebViewRepresentable`,
-`PrintRecipeView`) already exists.
+**Rewritten 2026-11-06.** This replaces the first plan, which had chapter and recipe tables and called a
+table of contents with page numbers "hard". Three things changed after that plan was written: the print
+pipeline gained `RecipePdfComposer`, shopping lists gained per-row revisions with an item-level merge,
+and the sidebar gained `SidebarSectionOrder`. The scope also grew to include text blurbs and photos
+that are not in the library.
 
-### Data model
+A cookbook is **one ordered list of items** that you use in two ways:
 
-Relational (preferred over a single JSON blob for FK integrity when a member recipe is
-deleted, and for clean reordering):
+- **As a playlist.** Selecting `cookbook_<id>` in the sidebar shows its recipes in the normal content
+  list, in cookbook order, with its headings as list section headers. The detail view and Chef View
+  work as usual. This is all a cookbook needs to be useful, and a cookbook with no headings is simply
+  a playlist.
+- **As a book.** An editor, a live preview, and Print / Export as PDF / Export as HTML, with a title
+  page, a table of contents with real page numbers, chapter openers, text pages and photos.
+
+### Data model — one row, items as JSON
 
 ```
 @Table("cookbook")
-  id, title, subtitle String?, author String?, introduction String?,
-  coverImageFilename String?,                 // reuse RecipeImageManager storage convention
-  themeId String? / theme settings,           // reuse RecipeHtmlTheme
-  @Column(as: CookbookOptions.JSONRepresentation) options,   // formatting toggles (below)
+  id, title, subtitle String?, author String?,
+  @Column(as: [CookbookItem].JSONRepresentation) items,
+  @Column(as: CookbookOptions.JSONRepresentation) options,
+  coverImageFilename String?,
   createdDate, lastModifiedDate
+  // tier 3 (sync) adds revision + syncedSnapshot, exactly as SHARED-V0003 did for shoppingList
 
-@Table("cookbookChapter")
-  id, cookbookId → cookbook(cascade), title, introduction String?, sortOrder Int
-
-@Table("cookbookRecipe")                       // a recipe placed in a chapter
-  id, chapterId → cookbookChapter(cascade), recipeId → recipe(cascade),
-  sortOrder Int, includeImageOverride Bool?    // nil = inherit cookbook default
+struct CookbookItem: Codable, Hashable, Identifiable {
+  id: String                                  // UUIDv7, unique per item, NOT the recipe id
+  kind: Kind
+  enum Kind {
+    case heading(text: String, level: HeadingLevel)        // .chapter | .section
+    case recipe(recipeId: String, overrides: RecipeOverrides)
+    case text(markdown: String)
+    case image(filename: String, caption: String?, layout: ImageLayout)  // .fullPage | .inline
+    case pageBreak
+  }
+}
+struct RecipeOverrides { includeImage: Bool?, scalePercent: Int?, note: String? }  // nil = inherit
 ```
 
-- A cookbook with no explicit chapters = a single implicit chapter (or allow a
-  `chapterId`-less "loose" tier; simpler to always create one default chapter).
-- **`CookbookOptions`** (Codable JSON, mirrors the `HTMLExportOptions`/`ShoppingList` JSON
-  precedent): `includeImages`, `includeNotes`, `includeNutrition`, `includeSource`,
-  `pageBreakBetweenRecipes`, `pageBreakBetweenChapters`, `includeTitlePage`,
-  `includeTableOfContents`, `columns`, font/size — most of these likely already exist on
-  `HTMLExportOptions` and can be shared or subclassed.
+**Why JSON instead of the earlier relational plan:**
 
-### Rendering / export (the big reuse win)
+- **It matches how the app already models ordered content.** Ingredients and directions are flat lists
+  with heading rows, and a cookbook is the same shape. Chapters are heading items, and the table of
+  contents is derived from them. Moving a recipe to another chapter is one drag in one array, not a
+  move between tables.
+- **Mixed item kinds don't fit tables well.** Recipe, text, image and page-break items would need one
+  table per kind or a sparse union table.
+- **Sync is already solved for this shape.** Shopping lists sync as whole rows with a server-owned
+  `revision`, a stored `syncedSnapshot` used as the merge base, and an item-by-item three-way merge
+  (`ShoppingListMerge`). Cookbook items have stable ids, so that merge generalizes. The relational plan
+  would have needed new reconciliation for a membership table (see the cross-cutting Referential
+  integrity bullet).
 
-- A cookbook renders as: **title page** → **TOC** → for each chapter: chapter header →
-  concatenated per-recipe HTML from `RecipeToHtml` (honoring per-recipe image overrides).
-- **Print/PDF**: on macOS, existing print-to-PDF via the print path is sufficient (the user
-  already noted macOS can do PDF via print — agreed, don't build a separate PDF engine first).
-  Feed the assembled HTML through `WebViewRepresentable` + the existing print flow.
-- **Page breaks**: CSS `page-break-before: always` / `break-before: page` between
-  recipes/chapters driven by the options.
-- **TOC with page numbers**: hard in plain HTML (no page model). Start with an anchor-link
-  TOC (works on screen + keeps structure); real printed page numbers need CSS Paged Media
-  (`@page`, target-counter) — table as a refinement, or lean on the OS print dialog.
-- **Theme**: reuse `RecipeHtmlTheme` selection per cookbook.
+**The cost:** there is no foreign key, so deleting a recipe doesn't remove it from cookbooks. A
+`.recipe` item whose id doesn't resolve is a **missing recipe**:
 
-### UI / integration
+- the playlist skips it;
+- the editor shows a "Missing recipe" row with Remove;
+- printing skips it and says how many were skipped.
 
-- **Sidebar**: "Cookbooks" section; `cookbook_<id>` selection opens a **cookbook editor**:
-  chapter list + recipe ordering (drag to reorder, `.onMove`), drag recipes in from the main
-  list, per-recipe include-image toggle, and title/author/intro fields.
-- **Preview + Export**: a `WebView` live preview (reuse `WebViewRepresentable`) and
-  Print / Export-to-PDF / Export-to-HTML actions (reuse `RecipeExportMenu` patterns).
-- `CookbookEditorViewModel` (`@Observable @MainActor`).
+Never auto-prune on read. A recipe that is missing only because it hasn't synced yet must come back
+on its own.
 
-### Feature parity ideas
+**The same recipe can appear twice** (in two chapters, say). Item ids are unique, so the playlist's
+list identity has to be the item id, not the recipe id.
 
-- Reorder chapters and recipes; move a recipe between chapters.
-- Include/exclude images per recipe (already in schema above).
-- Cover image + custom title page.
-- Export whole cookbook as a single `.saltyRecipe` bundle / share.
-- Later: custom fonts, multi-column layout, per-recipe page-break control, scaling recipes
-  to a target servings baked into the printed copy.
+**Migration:** tier 2. Create `cookbook` through the shared ledger as the next shared migration
+(`SHARED-V0007` at the time of writing), with the id mirrored in KMP's `SHARED_MIGRATIONS`, even though
+KMP shows no UI. Writes go through a `CookbookWriter` in `SaltyCore/Writes/`, which owns the sync
+stamps (see the write rules).
+
+**Images that are not in the library:** these are files owned by the cookbook, stored beside recipe
+images under the library folder (for example `cookbookImages/<itemId>.jpg`), following
+`RecipeImageManager`'s convention. They are the one genuinely new sync problem, because image sync
+covers recipe images only. Until tier 3 adds them, another device shows a placeholder. An image item
+could also point at an existing recipe's photo, which needs no new storage.
+
+### Rendering and export
+
+**HTML assembly (`CookbookToHtml`, SaltyCore).** The output is a title page, then a table of contents,
+then the items in order:
+
+- recipes as `RecipeToHtml` bodies, with overrides applied (`IngredientScaler` for `scalePercent`);
+- text items through `MarkdownToHtml.bodyHTML`;
+- images as `data:` URIs, as recipe photos already are.
+
+**The assembled document must carry `MarkdownToHtml.contentSecurityPolicy`.** swift-markdown's
+`HTMLFormatter` escapes nothing (see the Shopping Lists section), so the CSP is what makes user-written
+text items safe. Its `img-src data:` already allows the images.
+
+**Print and PDF go through `RecipePdfComposer`.** Each recipe is already paginated into its own PDF
+before the PDFs are joined, so the page counts are known. That is what makes a table of contents with
+page numbers straightforward:
+
+1. Split the book into page-starting blocks: title page, table of contents, chapter openers, each
+   recipe, and each run of text and image items between recipes.
+2. Paginate every block except the table of contents.
+3. Paginate the table of contents with placeholder numbers to learn how long it is, then fill in the
+   real numbers. The page-number column has a fixed width, so the length doesn't change.
+4. Compose everything.
+
+Composer changes this needs:
+
+- continuous page numbers across the book (today it prints "Page n of m" per recipe);
+- the header shows the book or chapter title instead of the recipe name;
+- no header or footer on the title page and chapter openers.
+
+The WebKit print rules in `RecipeHtmlPrintTests` and the print-pagination notes still apply inside
+each block.
+
+**Screen preview:** a `WebView` of the assembled HTML, where the table of contents is anchor links with
+no page numbers. "Preview PDF" builds the real file and shows it with `.quickLookPreview`, a SwiftUI
+modifier on both platforms that needs no PDFKit view.
+
+**Export:** PDF (the composed file), and HTML as a single self-contained file, since the images are
+already data URIs.
+
+**Options** (`CookbookOptions`, which composes `RecipePrintOptions` / `HTMLExportOptions` instead of
+copying them):
+
+- title page and table of contents on/off;
+- table of contents depth (chapters only, or chapters and recipes);
+- per-recipe content toggles inherited from `HTMLExportOptions`;
+- headers and footers;
+- paper size and theme (`RecipeHtmlTheme`).
+
+### UI and integration
+
+- **Sidebar:** a new `SidebarSection.cookbooks`, which gets reordering and hiding from
+  `SidebarSectionOrder` for free. It has `cookbook_<id>` rows and a "New Cookbook" row. Extend
+  `currentScope` and `navigationTitle` as the cross-cutting Sidebar bullet describes.
+- **Adding recipes:**
+  - an "Add to Cookbook ▸" item in the recipe context menu, for single or multiple selections, listing
+    each cookbook plus New Cookbook…;
+  - dragging recipes onto a sidebar row appends them (the `CategoryDropTargetView` pattern);
+  - a recipe picker inside the editor.
+- **Playlist scope:** the recipe list uses the cookbook's order and hides the Sort menu. Headings
+  become list section headers. Search still filters within the cookbook.
+- **Editor (`CookbookEditorViewModel`, `@Observable @MainActor`):**
+  - the item list with `.onMove`, styled like the ingredient and direction editors (heading rows look
+    like headings);
+  - an Insert menu: Chapter, Section, Text, Image, Recipes…, Page Break;
+  - title, subtitle, author and cover fields;
+  - per-recipe overrides in an inspector or popover.
+
+  On macOS the editor and preview sit side by side in their own window (the `RecipeDetailWindowView`
+  precedent). On iOS, an Edit / Preview toggle.
 
 ### Phasing
 
-1. Schema + editor (create cookbook, chapters, add/reorder recipes).
-2. HTML assembly + live WebView preview.
-3. Title page + anchor-link TOC + print/PDF/HTML export with the core options.
-4. Theming, cover image, refined pagination/TOC-with-page-numbers.
+1. Schema (shared ledger plus the KMP mirror id), `CookbookItem` and `CookbookWriter`, the sidebar
+   section, Add to Cookbook, and the playlist scope with heading sections. Tests: item JSON round
+   trip, missing-recipe resolution, the writer, and playlist ordering.
+2. The editor: reorder, headings, text items, remove, and image items with local storage.
+3. The book: HTML assembly with preview; PDF through the composer with continuous numbering, a title
+   page and the paginated table of contents; Print and Export PDF/HTML. Re-run the print harness.
+4. Polish: per-recipe overrides (image, scale, note), cover image, theme, header and footer choices.
+5. Sync (tier 3): server table and endpoints with `revision` / `If-Match` as for shopping lists,
+   `ShoppingListMerge` generalized into an item-list merge, and cookbook image upload. KMP UI is
+   optional.
+6. Later:
+   - a portable cookbook export/import that carries the recipes, structure and images;
+   - "Add all from a smart list" (once Smart Lists exist);
+   - letting short recipes share a page;
+   - a back-of-book index by recipe and main ingredient (`Ingredient.isMain`);
+   - "Next recipe" in Chef View when it is opened from a cookbook.
 
 ### Open questions
 
-- Always-one-default-chapter vs. supporting chapter-less "loose" recipes?
-- Should a cookbook be exportable/importable as a portable bundle (recipes + structure)?
-- Reuse `HTMLExportOptions` directly, or a dedicated `CookbookOptions` that composes it?
+- Name it **Cookbooks** or **Collections**? "Cookbook" sells the print feature, while "Collection"
+  describes the playlist better.
+- Does every recipe start on a new page (the book norm, and what the per-block pagination produces), or
+  can recipes run together?
+- Images inside Markdown text items: no for v1. The CSP allows only `data:` images, so images are their
+  own items.
+- Should a recipe item's playlist row show its override note?
 
 ---
 
@@ -531,7 +629,159 @@ Mode", plus "Cook(ing) Mode" in Paprika/NYT/Samsung Food — another point for a
 - **True external-display scene** — non-mirrored AirPlay where the TV shows Chef View while
   the phone shows something else. Plain mirroring works free in v1; this is also the bridge
   toward the phone-driven tvOS app direction.
-- Voice / hands-free step advance.
+- **Voice commands**: planned below.
+
+### v2: Voice commands (planned 2026-11-06; phase 0 in progress)
+
+Hands-free step control while cooking, on iOS/iPadOS 26+ and macOS 26+ only. iOS 18 and macOS 15 get
+no voice button; there is no fallback to the older `SFSpeechRecognizer`.
+
+**Engine.** `SpeechAnalyzer` with a `SpeechTranscriber` module:
+
+- runs on-device, with no time limit and no server;
+- downloads its model on first use through `AssetInventory`;
+- takes the command vocabulary as `AnalysisContext.contextualStrings`, which biases recognition toward
+  it.
+
+The path is microphone (`AVAudioEngine` tap) → `AVAudioConverter` to
+`SpeechAnalyzer.bestAvailableAudioFormat` → an `AsyncStream<AnalyzerInput>` → the analyzer. From its
+results, a pure `ChefVoiceCommandParser` (SaltyCore, unit-tested) produces a `ChefVoiceCommand`, which
+`ChefViewModel.perform(_:)` carries out through the same methods the buttons call.
+
+**Commands.**
+
+| Command | Phrases |
+| --- | --- |
+| next | next, next step |
+| back | back, go back, previous, previous step |
+| step *n* | step *n*, go to step *n* |
+| stop listening | stop listening |
+
+"Start over" is deliberately not a voice command, because it is destructive.
+
+**Matching rule.** A command fires only when the whole utterance is a command phrase. The phrase may
+carry the optional framing below, but no other words, so "next we add the garlic" does nothing.
+
+- Optional prefix: "Salty, …", "Hey Salty, …", "OK Salty, …".
+- Optional suffix: "… in Salty", "… please".
+- Leading fillers ("um", "okay", "alright") are ignored.
+
+These longer forms cost nothing to accept, and they are the fallback if bare words misfire in a noisy
+or talkative kitchen. A "require 'Salty'" setting can follow if phase 0 shows false triggers.
+
+The listener only runs inside Salty's Chef View, so other apps' voice features can't collide with it.
+The one collision that matters is Salty's own future Siri phrase. "Hey Siri, next step in Salty" must
+not advance twice: once through Siri and once through the in-app listener hearing the same words.
+Siri normally interrupts the app's audio session, and phase 0 checks that it does.
+
+**Lifetime.**
+
+- Listens only while Chef View is on screen and the toggle is on. The toggle is remembered per device
+  (`@AppStorage`).
+- Stops when the app goes to the background (iOS) or the window stops being active (macOS).
+- Only one listener runs per process, so the Chef View started most recently wins.
+- The system microphone indicator shows whenever it listens. Audio interruptions and route changes
+  (AirPods connecting) restart the audio side.
+- A TV showing Chef View follows the phone through `ChefViewSessionStore`, with no extra work.
+
+**Accessibility.** Voice commands are a convenience feature, not an accessibility feature. They must
+themselves be accessible, and they must not get in the way of the system's own Voice Control:
+
+- Every Chef View control already has a text label, even where only the icon shows, so "Tap Next"
+  works in system Voice Control with no change. Audit this; there is nothing to build.
+- The mic toggle carries an on/off value. The listening state is shown with an icon and text, never
+  color alone.
+- "Listening" and "Heard: Next" are posted as accessibility announcements.
+- The feature is named **Voice Commands**, never "Voice Control", the name of the system feature.
+
+**Permissions.**
+
+- `NSMicrophoneUsageDescription`.
+- On the Mac, the sandbox's Audio Input resource access (`ENABLE_RESOURCE_ACCESS_AUDIO_INPUT`).
+- `SpeechTranscriber` needs no speech-recognition authorization: the iPad test showed one prompt,
+  for the microphone. `NSSpeechRecognitionUsageDescription` was removed in phase 1.
+
+**Phase 0 results so far (iPad, 2026-11-06; first pass, close range).**
+
+- **One permission prompt** (microphone only), so `SpeechTranscriber` doesn't appear to need speech
+  recognition authorization. Confirm against the "authorization" line in a fresh log, then drop
+  `NSSpeechRecognitionUsageDescription` in phase 1.
+- **Early (volatile) results arrive as the words are spoken.** Final results came 0.4–1.1 s after
+  the speech ended, so firing early is what makes it feel instant.
+- **False triggers are rare in practice.** Siri interruptions recovered.
+- **The log shows two problems.** Both come from acting on early results:
+  - *Firing on an unfinished utterance.* "Next" fired on the first word, before "step" arrived. That
+    was harmless here, but "next we add the garlic" would fire the same way, which defeats the
+    whole-utterance rule.
+  - *Repeats in one breath merge.* "Previous step, previous step" was one utterance to the
+    recognizer, so it went back once, not twice.
+
+  **Both fixed the same day,** in `ChefVoiceUtteranceTracker` (SaltyCore, unit-tested):
+  - An early result acts only after it has stood unchanged for a pause, 350 ms by default and
+    adjustable in the diagnostics panel. A final result acts at once.
+  - The parser counts back-to-back repeats of Next or Back (capped at 5), and the tracker acts on
+    each repeat as it is heard, once per utterance.
+  - Not yet re-tested on the iPad.
+- **Not yet tested:** distance, music, AirPods, the Mac.
+
+**Phasing.**
+
+0. **Real-device test:** the parser, the listener, a mic toggle, and a Debug-only diagnostics panel
+   showing each result with its lag and the command it fired. Measure on an iPad or iPhone in the
+   kitchen:
+   - latency when firing on early (volatile) results vs. final ones;
+   - false triggers during conversation, with the extractor fan and with running water;
+   - whether music from the same device keeps playing;
+   - AirPods;
+   - Siri interrupting the listener;
+   - the Mac.
+1. Ship-quality version of the above. **Done 2026-11-06:**
+   - Fire on early results after a 350 ms pause (decided).
+   - Removed the speech-recognition permission string.
+   - Declined microphone access gets its own state, with an Open Settings button (the app's page in
+     Settings on iOS, the Microphone privacy pane on macOS).
+   - The diagnostics panel wraps to two rows on narrow screens.
+
+   **iPhone layout (simulator review, 2026-11-07):**
+   - With the mic button, the header was wider than a 390 pt screen and pushed all of Chef View off
+     both edges. Even before that it had no slack: the recipe name never showed on iPhone, and a
+     375 pt phone would have overflowed.
+   - At compact width the header now drops the display-style button (More ▸ Display has it) and the
+     recipe name, and tightens its gaps. That leaves about 39 pt spare at 390 pt.
+   - The status strip cut "Salty needs microphone access…" off after two lines. The line limit is
+     gone, and at compact width Open Settings sits under the message.
+   - Open Settings opened Settings at its top level, not Salty's page, on the iOS 27.1 simulator.
+     Check it on a device.
+
+   **Left:** remove the diagnostics panel and its toggle once the remaining device tests (distance,
+   music, AirPods, Mac) are done.
+2. **Read-aloud. Built 2026-11-06, not yet tried on a device.**
+   - `ChefStepSpeaker` does the speaking. It runs in its own audio session on iOS and uses the
+     Spoken Content voice and rate.
+   - `ChefReadStepButton` sits beside the step progress.
+   - `ChefViewModel.readAloudText` is the text it reads.
+   - The listener drops results overlapping Salty's speech, plus 0.5 s after it.
+   - Moving to another step stops a reading.
+   - The speaker button works on iOS 18 and macOS 15 too; only the voice trigger needs OS 26.
+
+   The original plan: speaks the current step via `AVSpeechSynthesizer`. It is triggered by voice, since
+   it matters most when your eyes and hands are busy:
+   - **Phrases:** "read step", "speak step", "read it", "repeat", "say that again", "what's the
+     current step", "what step am I on". These are the same whole-utterance matching and optional
+     "Salty" framing, as one new `ChefVoiceCommand` case.
+   - **What it says:** "Step 3 of 9", then the step text. A section heading comes first when the step
+     opens a section.
+   - **Also a speaker button** next to the step (or in More), for anyone who'd rather tap than talk.
+     The same speech then helps low-vision cooks without VoiceOver running.
+   - **While it speaks, commands are ignored**, so the microphone can't act on the app's own voice.
+     Interrupting it ("stop") needs echo cancellation (voice processing on the input node), which
+     comes later. Until then the speaker button doubles as stop.
+   - **Defers to VoiceOver:** when VoiceOver is running, post the text as an announcement instead of
+     speaking over it.
+3. Siri and App Shortcuts: "Next step in Salty" and similar intents, for "Hey Siri" from across the
+   room, AirPods, Watch and the Action button. These are wordier and slower, so they complement the
+   in-app listener rather than replace it. They must not double-fire with it (see above).
+4. Timer commands, once Chef View timers exist.
 
 ### Phasing
 
@@ -669,54 +919,52 @@ salty_kmp/SHOPPING_LIST_REVISIONS_PLAN.md.
 
 ---
 
-## Cross-app deletion parity (Swift ⇄ SaltyKMP)
+## Cross-app deletion parity (Swift ⇄ SaltyKMP) — RESOLVED
 
-The two apps currently implement **opposite conflict policies on the same shared database file**,
-which is a live inconsistency independent of shopping lists.
+**Status (checked 2026-11-06): done in both apps.** This section once described a live mismatch. It
+is kept as history because the reasoning is the point. The authoritative rules are now in the
+`salty-contract` repo's SPEC.md (SYNC-013, SYNC-016, SYNC-021, SHARED-V0005/V0006), not here.
 
-- **SaltyKMP has tombstones.** `deletedRecipe (id, deletedDate)` — `Schema.sq`, migration `1.sqm`,
-  also `CREATE TABLE IF NOT EXISTS`'d on open in `Database.kt`. `LocalStore.deleteRecipe` writes a
-  tombstone; `deleteRecipeLocalOnly` (used when applying a server-driven delete) deliberately does
-  not. On sync, `SyncService` pushes tombstoned ids to `/sync/delete`, clears them, and then
-  **filters the manifest**: `api.fetchManifest().filter { it.id !in tombstones }`. That filter is
-  what makes **delete always win** in KMP.
-- **The Swift app has none** — no reference to `deletedRecipe` anywhere, in source or git history —
-  so it relies purely on absence-inference, which makes **the edit win**.
-- **The server has no tombstones either.** `Tables.kt` has no such table, and
-  `SyncDeleteRequest.deviceId` is received and *ignored* (`RecipeRoutes.kt` passes only
-  `recipeIds` to a hard `deleteMany`).
+**The problem as it was.** The two apps used opposite conflict policies on the same shared database
+file:
 
-Net effect: the outcome of "deleted here, edited there" depends on which app you deleted from.
+- SaltyKMP wrote `deletedRecipe` tombstones and filtered the server manifest with them, so in KMP **a
+  delete always won**.
+- The Swift app had no tombstones and inferred deletions from absence plus the watermark, so in Swift
+  **an edit won**.
 
-**Decision: standardize on the Swift behavior (edit-wins).** Cheaper than adding tombstones to
-Swift, and it matches the chosen policy above. The change is in SaltyKMP:
+So the outcome of "deleted on one device, edited on another" depended on which app you had deleted
+from. Worse, absence alone can't tell "I deleted this" from "I never downloaded this". With a library
+folder shared between clients, a recipe deleted in Salty and then synced from another client before
+Salty itself synced could come back. A restored backup could also read as mass deletion.
 
-- drop the `.filter { it.id !in tombstones }` on the manifest, so a remote edit can resurrect;
-- keep pushing tombstoned ids to `/sync/delete` (that part is just an explicit, more reliable
-  version of what Swift infers), or drop the table entirely and let absence-inference do it;
-- if the table is dropped, remove `1.sqm`'s consumers carefully — it is in the **shared** DB file.
+**What resolved it.** Both apps converged on tombstones plus "an edit beats a delete":
 
-Not yet done. This is data-loss-critical logic in a second repo; do it deliberately, with the
-`SyncIntegrationTest` tombstone assertions updated to match the new policy.
+- **Swift writes tombstones too.** `RecipeTombstoneWriter` records them in the same transaction as the
+  delete (`RecipeDeleter`). `ClassifierTombstoneWriter` covers courses, categories and tags.
+- **Both apps push tombstones first, checked against the manifest (SYNC-013).** A tombstone whose
+  server copy changed after this device's last sync is dropped, and the recipe downloads instead. A
+  tombstone for a recipe that exists locally again (re-imported under the same id) is dropped too.
+- **Absence never deletes from the server (SYNC-021).** For every collection that has tombstones,
+  `toDeleteOnServer` is advisory: only a tombstone deletes. A row the client can't prove it deleted
+  is downloaded.
+- **Agreement stamps replace clock guesses (SHARED-V0005/V0006).** `syncedModifiedDate` records what
+  each row was when this device and the server last agreed, so "here, not on the server" is decided
+  without comparing clocks.
+- **Empty-side guards and complete manifests (SYNC-016).** An empty side is never read as a mass
+  deletion in either direction, and paged fetches check `X-Total-Count`.
+- **Shopping lists left this scheme entirely.** They use per-row revisions, a three-way merge and
+  `If-Match` deletes.
 
-**Update (2026-08):** shopping lists have since left the absence-inference scheme entirely —
-per-row revisions plus `If-Match` deletes give them real conflict detection on both apps (see the
-Shopping Lists update above and salty_kmp/SHOPPING_LIST_REVISIONS_PLAN.md). The parity question in
-this section now applies only to recipes and the vocab tables.
+### Residual risks (accepted; all fail toward "comes back", not "disappears")
 
-### Known residual risks (accepted, both apps)
-
-- **Lost device registration.** `isFirstSync`, and a nil `lastSyncDate`, both short-circuit to
-  download and never delete. A delete that hasn't been pushed yet, followed by anything that
-  resets the device row, resurrects. Plausible via "reinstall over a DB that lives in a synced
-  folder", which yields a new `deviceId`.
-- **Clock skew.** `lastModified` comes from the client's clock, `lastSyncDate` from the server's.
-  A record stamped in the future stays `> lastSyncDate` for a while, so deleting it resurrects it
-  until the watermark catches up.
-- **Partial manifests read as mass deletion.** Absence *is* the delete signal, so a truncated
-  server response looks like everything was deleted. Guarded by `X-Total-Count` and by
-  `serverResponseAllowsLocalDeletions` — but that only catches a *fully empty* response, as its
-  own comment concedes.
+- **The tombstone itself is lost** (a reinstall that resets the library, or a restore from a backup
+  taken before the delete). The recipe is downloaded again rather than destroyed, and deleting it
+  again finishes the job.
+- **Clock skew** between the device that edited and the server's watermark can tip an edit-vs-delete
+  race either way. With SYNC-013 the usual wrong outcome is that the recipe survives.
+- **Shopping lists have no tombstones.** Their absence branch (SYNC-010) remains, guarded by SYNC-016
+  and the revision checks.
 
 ---
 
