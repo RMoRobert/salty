@@ -66,6 +66,43 @@ struct SaltyURLTests {
         #expect(parse(text) == nil)
     }
 
+    // MARK: - Chef View
+
+    @Test func chefViewLink() {
+        #expect(parse("salty://recipe/abc?chef=1") == .chefView(recipeId: "abc", scale: nil))
+        #expect(parse("salty://recipe/abc?chef=1&scale=0.5") == .chefView(recipeId: "abc", scale: 0.5))
+    }
+
+    @Test func chefFlagMustBeOne() {
+        // Anything else is a plain recipe link, so an odd value never strands the reader.
+        #expect(parse("salty://recipe/abc?chef=0") == .recipe(id: "abc"))
+        #expect(parse("salty://recipe/abc?chef=yes") == .recipe(id: "abc"))
+        #expect(parse("salty://recipe/abc?scale=2") == .recipe(id: "abc"))
+    }
+
+    @Test(arguments: ["0", "-1", "nan", "inf", "100.5", "abc", ""])
+    func unusableScaleIsIgnored(_ value: String) {
+        #expect(parse("salty://recipe/abc?chef=1&scale=\(value)") == .chefView(recipeId: "abc", scale: nil))
+    }
+
+    @Test func chefViewLinkStillNeedsExactlyOneId() {
+        #expect(parse("salty://recipe?chef=1") == nil)
+        #expect(parse("salty://recipe/abc/extra?chef=1") == nil)
+    }
+
+    @Test func builtChefViewLinkReadsBack() {
+        let scaled = SaltyURL.chefView(recipeId: "abc", scale: 0.5)
+        #expect(scaled.url.absoluteString == "salty://recipe/abc?chef=1&scale=0.5")
+        #expect(SaltyURL(scaled.url) == scaled)
+
+        let unscaled = SaltyURL.chefView(recipeId: "abc", scale: nil)
+        #expect(unscaled.url.absoluteString == "salty://recipe/abc?chef=1")
+        #expect(SaltyURL(unscaled.url) == unscaled)
+
+        // Unscaled isn't spelled out, so 1.0 reads back as "no scale".
+        #expect(SaltyURL(SaltyURL.chefView(recipeId: "abc", scale: 1.0).url) == unscaled)
+    }
+
     // MARK: - Shape
 
     @Test func schemeAndHostAreCaseInsensitive() {

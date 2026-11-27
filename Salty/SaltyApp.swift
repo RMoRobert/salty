@@ -81,6 +81,12 @@ struct SaltyApp: App {
                 // Create backup after successful database initialization
                 let backupManager = DatabaseBackupManager()
                 backupManager.createBackupIfNeeded()
+
+#if os(iOS)
+                // Keeps the Chef View Live Activity in step with cooking progress, and restores (or
+                // ends) one a previous run left on the Lock Screen. Needs the database, so here.
+                ChefLiveActivityCoordinator.shared.start()
+#endif
             } catch {
                 // Log the error but don't crash the app
                 logger.error("Failed to initialize database: \(error)")

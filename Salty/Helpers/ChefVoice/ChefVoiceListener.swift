@@ -106,7 +106,7 @@ final class ChefVoiceListener {
     var usesBluetoothHeadsetMicrophone = false {
         didSet {
             guard oldValue != usesBluetoothHeadsetMicrophone, status == .listening else { return }
-            restartAudio(reason: "headset microphone setting changed")
+            Task { await restartAudio(reason: "headset microphone setting changed") }
         }
     }
     #endif
@@ -207,7 +207,9 @@ final class ChefVoiceListener {
             try await analyzer.start(inputSequence: feed.inputs)
             guard myGeneration == generation else { return }
 
-            try startAudio()
+            try await startAudio()
+            // A stop() can land while the audio session is being activated.
+            guard myGeneration == generation else { return }
             observeAudioNotifications()
             status = .listening
             record(.event, "Listening (\(locale.identifier), \(format.sampleRate.formatted()) Hz)")
@@ -245,23 +247,20 @@ final class ChefVoiceListener {
         tracker = ChefVoiceUtteranceTracker(actsOnEarlyResults: firesOnVolatileResults)
         ignoredAudio = nil
         #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        await ChefVoiceAudioSession.deactivate()
         #endif
     }
 
     // MARK: - Audio
 
-    private func startAudio() throws {
-        guard let feed else { return }
+    private func startAudio() async throws {
         #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        // Mixes with whatever is playing (music, a podcast) instead of stopping it, and keeps output
-        // on the speaker rather than the receiver, which `.playAndRecord` would otherwise pick.
-        var options: AVAudioSession.CategoryOptions = [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP]
-        if usesBluetoothHeadsetMicrophone { options.insert(.allowBluetoothHFP) }
-        try session.setCategory(.playAndRecord, mode: .default, options: options)
-        try session.setActive(true)
+        let startingGeneration = generation
+        try await ChefVoiceAudioSession.activate(usingHeadsetMicrophone: usesBluetoothHeadsetMicrophone)
+        // Stopped while the session was activating: don't start an engine nothing will stop.
+        guard generation == startingGeneration else { return }
         #endif
+        guard let feed else { return }
         let engine = AVAudioEngine()
         try ChefVoiceAudioFeed.installTap(on: engine.inputNode, feed: feed)
         engine.prepare()
@@ -277,15 +276,15 @@ final class ChefVoiceListener {
         self.engine = nil
     }
 
-    private func restartAudio(reason: String) {
+    private func restartAudio(reason: String) async {
         record(.event, "Restarting audio: \(reason)")
         stopAudio()
         do {
-            try startAudio()
+            try await startAudio()
         } catch {
             status = .failed("Voice commands stopped: \(error.localizedDescription)")
             record(.event, "Audio restart failed: \(error)")
-            Task { await tearDown() }
+            await tearDown()
         }
     }
 
@@ -296,7 +295,7 @@ final class ChefVoiceListener {
             for await note in NotificationCenter.default.notifications(named: .AVAudioEngineConfigurationChange) {
                 guard let self else { return }
                 guard let engine = self.engine, (note.object as? AVAudioEngine) === engine else { continue }
-                self.restartAudio(reason: "audio configuration changed")
+                await self.restartAudio(reason: "audio configuration changed")
             }
         })
         #if os(iOS)
@@ -308,7 +307,7 @@ final class ChefVoiceListener {
                 case .began:
                     self.record(.event, "Audio interrupted")
                 case .ended:
-                    self.restartAudio(reason: "interruption ended")
+                    await self.restartAudio(reason: "interruption ended")
                 default:
                     break
                 }

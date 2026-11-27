@@ -611,6 +611,9 @@ struct GeneralSettingsView: View {
                 Text(sidebarSectionsFooter)
                     .font(.caption)
             }
+            #if os(iOS)
+            ChefLiveActivitySettingsSection()
+            #endif
         }
     }
 }

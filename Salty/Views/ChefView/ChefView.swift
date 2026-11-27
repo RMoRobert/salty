@@ -22,6 +22,11 @@ struct ChefView: View {
     @Environment(\.dismiss) private var dismiss
     /// This view's claim on the display staying awake; see `ScreenSleepBlocker`.
     @State private var sleepHold: ScreenSleepBlocker.Hold?
+    #if os(iOS)
+    /// Whether this view has told the Live Activity coordinator it's on screen, so a repeated
+    /// `onAppear` doesn't count it twice.
+    @State private var isShownToLiveActivity = false
+    #endif
 
     @AppStorage(ChefViewDisplayStyle.storageKey) private var displayStyle: ChefViewDisplayStyle = .continuous
     @AppStorage(ChefViewTextSize.storageKey) private var textSizeLevel = ChefViewTextSize.defaultLevel
@@ -116,6 +121,13 @@ struct ChefView: View {
                 ChefViewLaunch(recipeId: viewModel.recipeId, scalePercent: viewModel.scaleFactor)
             )
             #endif
+            #if os(iOS)
+            // The Lock Screen / Dynamic Island activity; it can outlive this view (see the coordinator).
+            if !isShownToLiveActivity, let recipe = viewModel.recipe {
+                isShownToLiveActivity = true
+                ChefLiveActivityCoordinator.shared.chefViewAppeared(recipe: recipe, scaleFactor: viewModel.scaleFactor)
+            }
+            #endif
         }
         .onDisappear {
             speaker.stop()
@@ -125,6 +137,12 @@ struct ChefView: View {
             }
             #if !os(macOS)
             ChefExternalDisplayCoordinator.shared.chefViewDisappeared(recipeId: viewModel.recipeId)
+            #endif
+            #if os(iOS)
+            if isShownToLiveActivity {
+                isShownToLiveActivity = false
+                ChefLiveActivityCoordinator.shared.chefViewDisappeared(recipeId: viewModel.recipeId)
+            }
             #endif
         }
         .sheet(isPresented: $viewModel.isIngredientsDrawerShowing) {

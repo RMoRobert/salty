@@ -16,6 +16,7 @@
 		D47F900B2DF35EEA00A64304 /* Credits.rtf in Resources */ = {isa = PBXBuildFile; fileRef = D47F900A2DF35EEA00A64304 /* Credits.rtf */; };
 		D48AB7422F20966800184122 /* UUIDV7 in Frameworks */ = {isa = PBXBuildFile; productRef = D48AB7412F20966800184122 /* UUIDV7 */; };
 		D4A5E00D2F1000000000B00D /* SaltyShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D4A5E0032F1000000000B003 /* SaltyShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D4B1A0012F2000000000C001 /* SaltyLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D4B1A0032F2000000000C003 /* SaltyLiveActivity.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D4C0DE032F0000000000AA03 /* SaltyCore in Frameworks */ = {isa = PBXBuildFile; productRef = D4C0DE022F0000000000AA02 /* SaltyCore */; };
 		D4C0DE052F0000000000AA05 /* SaltyCoreApple in Frameworks */ = {isa = PBXBuildFile; productRef = D4C0DE042F0000000000AA04 /* SaltyCoreApple */; };
 		D4CF1AFF2FDF1B5000870E9D /* AGENTS.md in Resources */ = {isa = PBXBuildFile; fileRef = D4CF1AFE2FDF1B4700870E9D /* AGENTS.md */; };
@@ -43,6 +44,13 @@
 			remoteGlobalIDString = D4A5E0042F1000000000B004;
 			remoteInfo = SaltyShareExtension;
 		};
+		D4B1A0022F2000000000C002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D47F8FD72DF35EB300A64304 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D4B1A0082F2000000000C008;
+			remoteInfo = SaltyLiveActivity;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -53,6 +61,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				D4A5E00D2F1000000000B00D /* SaltyShareExtension.appex in Embed Foundation Extensions */,
+				D4B1A0012F2000000000C001 /* SaltyLiveActivity.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -66,6 +75,7 @@
 		D47F8FF72DF35EB400A64304 /* SaltyUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SaltyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D47F900A2DF35EEA00A64304 /* Credits.rtf */ = {isa = PBXFileReference; lastKnownFileType = text.rtf; path = Credits.rtf; sourceTree = "<group>"; };
 		D4A5E0032F1000000000B003 /* SaltyShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SaltyShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D4B1A0032F2000000000C003 /* SaltyLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SaltyLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D4CF1AFE2FDF1B4700870E9D /* AGENTS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = AGENTS.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -76,6 +86,13 @@
 				Info.plist,
 			);
 			target = D4A5E0042F1000000000B004 /* SaltyShareExtension */;
+		};
+		D4B1A0042F2000000000C004 /* Exceptions for "SaltyLiveActivity" folder in "SaltyLiveActivity" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = D4B1A0082F2000000000C008 /* SaltyLiveActivity */;
 		};
 		D4D697D22E1B0ADF00B13B2B /* Exceptions for "Salty" folder in "Salty" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
@@ -118,6 +135,19 @@
 			path = SaltyShareImport;
 			sourceTree = "<group>";
 		};
+		D4B1A0052F2000000000C005 /* SaltyLiveActivity */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D4B1A0042F2000000000C004 /* Exceptions for "SaltyLiveActivity" folder in "SaltyLiveActivity" target */,
+			);
+			path = SaltyLiveActivity;
+			sourceTree = "<group>";
+		};
+		D4B1A0062F2000000000C006 /* SaltyLiveActivityShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SaltyLiveActivityShared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -158,6 +188,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D4B1A0072F2000000000C007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -187,6 +224,8 @@
 				D47F8FFA2DF35EB400A64304 /* SaltyUITests */,
 				D4A5E0012F1000000000B001 /* SaltyShareExtension */,
 				D4A5E0022F1000000000B002 /* SaltyShareImport */,
+				D4B1A0052F2000000000C005 /* SaltyLiveActivity */,
+				D4B1A0062F2000000000C006 /* SaltyLiveActivityShared */,
 				D445F6E22FC4CC8200F673DE /* Frameworks */,
 				D47F8FE02DF35EB300A64304 /* Products */,
 			);
@@ -199,6 +238,7 @@
 				D47F8FED2DF35EB400A64304 /* SaltyTests.xctest */,
 				D47F8FF72DF35EB400A64304 /* SaltyUITests.xctest */,
 				D4A5E0032F1000000000B003 /* SaltyShareExtension.appex */,
+				D4B1A0032F2000000000C003 /* SaltyLiveActivity.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -221,10 +261,12 @@
 			);
 			dependencies = (
 				D4A5E00C2F1000000000B00C /* PBXTargetDependency */,
+				D4B1A00C2F2000000000C00C /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				D47F8FE12DF35EB300A64304 /* Salty */,
 				D4A5E0022F1000000000B002 /* SaltyShareImport */,
+				D4B1A0062F2000000000C006 /* SaltyLiveActivityShared */,
 			);
 			name = Salty;
 			packageProductDependencies = (
@@ -312,6 +354,30 @@
 			productReference = D4A5E0032F1000000000B003 /* SaltyShareExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		D4B1A0082F2000000000C008 /* SaltyLiveActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D4B1A00D2F2000000000C00D /* Build configuration list for PBXNativeTarget "SaltyLiveActivity" */;
+			buildPhases = (
+				D4B1A00B2F2000000000C00B /* Check Version Settings */,
+				D4B1A0092F2000000000C009 /* Sources */,
+				D4B1A0072F2000000000C007 /* Frameworks */,
+				D4B1A00A2F2000000000C00A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D4B1A0052F2000000000C005 /* SaltyLiveActivity */,
+				D4B1A0062F2000000000C006 /* SaltyLiveActivityShared */,
+			);
+			name = SaltyLiveActivity;
+			packageProductDependencies = (
+			);
+			productName = SaltyLiveActivity;
+			productReference = D4B1A0032F2000000000C003 /* SaltyLiveActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -335,6 +401,9 @@
 					};
 					D4A5E0042F1000000000B004 = {
 						CreatedOnToolsVersion = 26.0;
+					};
+					D4B1A0082F2000000000C008 = {
+						CreatedOnToolsVersion = 27.0;
 					};
 				};
 			};
@@ -365,6 +434,7 @@
 				D47F8FEC2DF35EB400A64304 /* SaltyTests */,
 				D47F8FF62DF35EB400A64304 /* SaltyUITests */,
 				D4A5E0042F1000000000B004 /* SaltyShareExtension */,
+				D4B1A0082F2000000000C008 /* SaltyLiveActivity */,
 			);
 		};
 /* End PBXProject section */
@@ -394,6 +464,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		D4A5E0072F1000000000B007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4B1A00A2F2000000000C00A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -461,6 +538,25 @@
 			shellPath = /bin/sh;
 			shellScript = "# An extension must carry its app's version and build. Both targets take them from the project's SALTY_VERSION /\n# SALTY_BUILD, but a copy set on one target (Build Settings edited with that target selected instead of the project)\n# passes \"Check Version Settings\" while splitting the two. So compare the app with the extension it has just embedded.\n# The input is the embedded copy inside this app's bundle, a real file in every kind of build. The extension's own product\n# path is a symlink in archives, and the script sandbox won't read through it.\next_version=$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - \"${SCRIPT_INPUT_FILE_0}\") || { echo \"error: couldn't read the share extension's version from ${SCRIPT_INPUT_FILE_0}\"; exit 1; }\next_build=$(/usr/bin/plutil -extract CFBundleVersion raw -o - \"${SCRIPT_INPUT_FILE_0}\") || { echo \"error: couldn't read the share extension's build from ${SCRIPT_INPUT_FILE_0}\"; exit 1; }\nif [ \"${ext_version}\" != \"${MARKETING_VERSION}\" ] || [ \"${ext_build}\" != \"${CURRENT_PROJECT_VERSION}\" ]; then\n  echo \"error: ${TARGET_NAME} is Version/Build ${MARKETING_VERSION} / ${CURRENT_PROJECT_VERSION} but its share extension built as ${ext_version} / ${ext_build}. One target has its own SALTY_VERSION or SALTY_BUILD: delete it from that target's Build Settings (User-Defined), then set the value with the PROJECT selected.\"\n  exit 1\nfi\n";
 		};
+		D4B1A00B2F2000000000C00B /* Check Version Settings */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Check Version Settings";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Version and build live in the project-level SALTY_VERSION / SALTY_BUILD settings (Project > Build Settings > User-Defined).\n# This prevents a target carrying its own number being edited (on target's General tab) and drifting from other.\nif [ \"${MARKETING_VERSION}\" != \"${SALTY_VERSION}\" ] || [ \"${CURRENT_PROJECT_VERSION}\" != \"${SALTY_BUILD}\" ]; then\n  echo \"error: ${TARGET_NAME} has Version/Build (${MARKETING_VERSION} / ${CURRENT_PROJECT_VERSION}) set but project variables say ${SALTY_VERSION} / ${SALTY_BUILD}. In this target's General tab set Version to \\$(SALTY_VERSION) and Build to \\$(SALTY_BUILD); bump SALTY_VERSION/SALTY_BUILD in project's Build Settings (User-Defined) instead.\"\n  exit 1\nfi\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -492,6 +588,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D4B1A0092F2000000000C009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -509,6 +612,12 @@
 			isa = PBXTargetDependency;
 			target = D4A5E0042F1000000000B004 /* SaltyShareExtension */;
 			targetProxy = D4A5E00B2F1000000000B00B /* PBXContainerItemProxy */;
+		};
+		D4B1A00C2F2000000000C00C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = D4B1A0082F2000000000C008 /* SaltyLiveActivity */;
+			targetProxy = D4B1A0022F2000000000C002 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -572,7 +681,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SALTY_BUILD = 71;
-				SALTY_VERSION = 3.4.4;
+				SALTY_VERSION = 3.4.9;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -631,7 +740,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SALTY_BUILD = 71;
-				SALTY_VERSION = 3.4.4;
+				SALTY_VERSION = 3.4.9;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
@@ -674,7 +783,9 @@
 				"INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace[sdk=iphoneos*]" = NO;
 				"INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace[sdk=iphonesimulator*]" = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Used for capturing optional recipe photos or to import recipes via document scan or camera photo";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Used only while Voice Commands is on in Chef View, to hear commands such as \"next\" and \"go back\". Speech is recognized on this device.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Used only while Voice Commands are enabled in Chef View. Enabling allows app to hear commands such as \"next\" or \"go back.\"";
+				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
@@ -742,7 +853,9 @@
 				"INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace[sdk=iphoneos*]" = NO;
 				"INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace[sdk=iphonesimulator*]" = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Used for capturing optional recipe photos or to import recipes via document scan or camera photo";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Used only while Voice Commands is on in Chef View, to hear commands such as \"next\" and \"go back\". Speech is recognized on this device.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Used only while Voice Commands are enabled in Chef View. Enabling allows app to hear commands such as \"next\" or \"go back.\"";
+				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
+				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
@@ -955,6 +1068,70 @@
 			};
 			name = Release;
 		};
+		D4B1A00E2F2000000000C00E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(SALTY_BUILD)";
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = 56L8942MP2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SaltyLiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Salty;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(SALTY_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.inuvro.salty-dev.liveactivity";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D4B1A00F2F2000000000C00F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(SALTY_BUILD)";
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = 56L8942MP2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SaltyLiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Salty;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(SALTY_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.inuvro.salty.liveactivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -999,6 +1176,15 @@
 			buildConfigurations = (
 				D4A5E0092F1000000000B009 /* Debug */,
 				D4A5E00A2F1000000000B00A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D4B1A00D2F2000000000C00D /* Build configuration list for PBXNativeTarget "SaltyLiveActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D4B1A00E2F2000000000C00E /* Debug */,
+				D4B1A00F2F2000000000C00F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

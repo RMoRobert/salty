@@ -42,6 +42,7 @@ struct MainView: View {
 
     #if os(macOS)
     @Environment(\.controlActiveState) private var controlActiveState
+    @Environment(\.openWindow) private var openWindow
     #else
     @Environment(\.scenePhase) private var scenePhase
     #endif
@@ -177,10 +178,25 @@ struct MainView: View {
             }
         case .recipe(let id):
             if !viewModel.showRecipe(id: id) {
-                linkProblem = "That recipe isn't in this library. If it was added on another device, it may not have synced yet."
+                linkProblem = Self.missingRecipeMessage
             }
+        case .chefView(let id, let scale):
+            guard viewModel.showRecipe(id: id) else {
+                linkProblem = Self.missingRecipeMessage
+                return
+            }
+            let launch = ChefViewLaunch(recipeId: id, scalePercent: scale ?? 1.0)
+            #if os(macOS)
+            openWindow(id: "chef-view-window", value: launch)
+            #else
+            // The recipe's detail view presents it; see ChefViewRequest.
+            ChefViewRequest.shared.request(launch)
+            #endif
         }
     }
+
+    private static let missingRecipeMessage =
+        "That recipe isn't in this library. If it was added on another device, it may not have synced yet."
 }
 
 #Preview {

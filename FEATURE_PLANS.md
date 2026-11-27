@@ -6,8 +6,10 @@ junction pattern, `RecipeToHtml`/`HTMLExportOptions`, and the shared-DB story wi
 
 **Status:** Meal Planner, Cookbook, and Smart Lists are *not* implemented — those sections are
 plans. **Chef View v1 is built** (all three phases); its section is now history plus the v2
-backlog. **Shopping Lists are built and synced end to end** (Swift client, SaltyKMP client, and
-Salty Server). That section is history and rationale, not a plan.
+backlog. **Chef Live Activity** (Lock Screen, Dynamic Island): phases 1–2 built, phase 3 onward
+planned below — Live Activity only for v1; Home Screen widgets deliberately deferred; Apple HomeView unconfirmed. **Shopping
+Lists are built and synced end to end** (Swift client, SaltyKMP client, and Salty Server). That
+section is history and rationale, not a plan.
 
 ## Cross-cutting concerns (read once, applies to all of them)
 
@@ -629,6 +631,8 @@ Mode", plus "Cook(ing) Mode" in Paprika/NYT/Samsung Food — another point for a
 - **True external-display scene** — non-mirrored AirPlay where the TV shows Chef View while
   the phone shows something else. Plain mirroring works free in v1; this is also the bridge
   toward the phone-driven tvOS app direction.
+- **Live Activity** (Lock Screen, Dynamic Island): planned — see dedicated section below. Home
+  Screen widgets deferred.
 - **Voice commands**: planned below.
 
 ### v2: Voice commands (planned 2026-11-06; phase 0 in progress)
@@ -790,6 +794,258 @@ themselves be accessible, and they must not get in the way of the system's own V
 2. Focus mode + in-view mode toggle; text-size stepper.
 3. Check-off, scaling passthrough, "Made it!", polish (auto-scroll behavior, compact
    ingredients drawer).
+
+---
+
+## Chef Live Activity (Lock Screen, Dynamic Island) — phases 1–2 built, rest planned
+
+Glanceable **Chef View progress** on iPhone while the app is in the background or another scene is
+in front: current recipe, step *n* of *m*, and a short step snippet. Tap opens Chef View; Next /
+Previous buttons step without opening the app. **No new tables, no migrations, no sync** — the
+session stays in memory as Chef View's does, and the running activity carries just enough of it to
+survive the app being killed (see *The activity is the snapshot*). **iOS only** for v1; macOS has no
+Live Activities.
+
+**Why Live Activity first, not widgets.** Cooking is ongoing work with a current state that changes
+every few minutes — the shape Apple built Live Activities for (timers, playback, deliveries). A
+widget would show a timeline, not "you are on step 4". Recipe browsing on the Home Screen stays a
+**later, separate** widget effort if ever needed.
+
+**Apple HomeView is not a v1 surface.** As of 2026-11-21 Apple documents HomeView showing **widgets**
+from the paired iPhone (support article 127246; a third-party reading of the HIG says small family
+only). Apple's ActivityKit page lists the Dynamic Island, CarPlay, the Mac menu bar and a paired
+Apple Watch for Live Activities, not HomeView, and says nothing about buttons or taps there. Earlier
+drafts of this plan assumed otherwise. If a HomeView turns out to show the activity, that is a
+bonus — nothing here is designed around it, and no UI text promises it.
+
+### Surfaces and behavior
+
+| Surface | Role |
+| --- | --- |
+| Lock Screen / banner | Step progress while cooking; Next / Previous buttons |
+| Dynamic Island | Compact: name + progress label. Expanded: step text + buttons |
+| iPad Lock Screen | Lock Screen only (no Dynamic Island), per Apple's ActivityKit docs. Not on the Home Screen: lock the iPad to see it. Not yet seen on a device |
+| Apple HomeView | Unconfirmed (above). If it shows up, verify what it does before calling it supported |
+
+**Privacy.** The Lock Screen shows the activity on a locked phone, and a paired watch or Mac (or a
+HomeView, if it ever applies) may show it to others in the room. Content is the recipe name and the
+cooking step only — no want-to-make lists, sync status, or other library metadata.
+
+### Product decisions (decided for planning)
+
+1. **Start** when Chef View appears, showing the same step Chef View is showing. `currentStep`
+   falls back to the first cookable step without writing `currentStepId`; the activity uses that
+   same fallback. **End on disappear if the session is still pristine** — opening Chef View and
+   backing out must not leave a Lock Screen banner. Ingredient check-offs count as non-pristine
+   (`ChefSessionState.isPristine`), so they keep the activity even when `currentStepId` is still nil.
+2. **Keep running after leaving Chef View** while `ChefSessionState` for that recipe is not pristine
+   and still valid — matches "leave Chef View, glance elsewhere, come back" without losing the
+   kitchen display.
+3. **End** when: the user resets progress / Start Over; the recipe is **edited** (its
+   `lastModifiedDate` changes, from this device or by sync) or **deleted**; the user disables the
+   feature in Settings; or a relaunch finds an activity it can't trust (see *The activity is the
+   snapshot*). "Edited" is watched by the coordinator, not only checked by
+   `ChefViewModel.recipeDidChange()` — that check runs only when Chef View opens, so after leaving
+   Chef View it would never fire and the activity would show old step text with buttons stepping
+   through old positions.
+4. **Finishing.** Completing the last step switches the activity to a done state. If Chef View for
+   that recipe is on screen, it stays until Chef View dismisses, then ends immediately. If the last
+   step was completed **from the Lock Screen** (no Chef View to dismiss), the coordinator ends it
+   right away with the done content and `dismissalPolicy: .after(30 minutes)` — otherwise it would
+   sit there until the system's 8-hour limit. **"Made it!" stays in the app** — it writes the
+   library, which a Lock Screen tap shouldn't do unseen.
+5. **One activity at a time** — the Chef View that appeared most recently wins. That is the same
+   "one recipe" idea as `ChefExternalDisplayCoordinator`, but **not the same lifetime**: the TV
+   coordinator clears on disappear, and this activity must not.
+6. **MVP includes Next / Previous** on the activity. The buttons share step math with
+   `ChefViewModel.goToNextStep()` / `goToPreviousStep()`, extracted so both can call it. Reuse that
+   math later for Siri Shortcuts (Chef View voice plan §3) so "Hey Siri", voice, the in-app buttons
+   and the Live Activity never diverge.
+
+### Non-goals (v1)
+
+- Home Screen / HomeView **widgets** (including `systemSmall` "kitchen glance" widgets).
+- Step timers on the Live Activity (waits on Chef View timers v2).
+- Persisting cooking progress **in the library or a file**. The only copy outside the in-memory
+  store is the one inside the running activity, and it dies with the activity.
+- macOS menu bar / Dock tile substitutes.
+
+### Architecture
+
+**Where the button code runs.** An intent that adopts `LiveActivityIntent` runs in **the app's
+process**, not the widget extension's (Apple: *LiveActivityIntent* and *Adding interactivity to
+widgets and Live Activities*). The system wakes a suspended Salty, or launches it in the background,
+to run `perform()`. So a Lock Screen Next goes through the same `ChefViewSessionStore.shared` as the
+in-app button, and Chef View and the mirrored TV pick it up through observation like any other
+change. There is no second writer, so no file, revision counter, file coordination, or Darwin
+notification. (Earlier drafts assumed the extension ran the intent and designed an app-group
+snapshot around that; it isn't needed.)
+
+Developers have reported `perform()` not firing on iOS 18 with `openAppWhenRun = false` (Apple
+Developer Forums thread 760342). The deployment target is 18.6, so the first thing phase 2 tests is
+a Lock Screen tap on an 18.x device with the app suspended **and** with it killed.
+
+**New target:** `SaltyLiveActivity` — a WidgetKit extension that hosts only the Live Activity
+(`ActivityConfiguration`, Lock Screen / Dynamic Island views). No widgets in v1. It renders only
+from what ActivityKit delivers; it never reads the library or the session store. It needs nothing
+from SaltyCore — which matters, since SaltyCore drags in SQLiteData, GRDB, SwiftSoup, swift-html
+and Markdown. The app Info.plist sets `NSSupportsLiveActivities`. No push entitlement and no
+`NSSupportsLiveActivitiesFrequentUpdates` until a real timer needs sub-minute updates.
+
+**Intent types** (`ChefNextStepIntent`, `ChefPreviousStepIntent`) must compile into both targets:
+the extension names them in `Button(intent:)`, the app runs them. Their `perform()` hands off to the
+app-only coordinator. Keep that hand-off to one small seam (a handler the app installs at launch, or
+`#if` on a target-specific compilation condition) so the extension never sees the coordinator.
+
+**Attributes and content.** ActivityKit's content budget is about 4KB.
+
+- **Attributes** (fixed for the activity's life): `recipeId`, `scaleFactor`,
+  `recipeLastModifiedDate`, and `openLink` — the tap's deep link, built by the app so the extension
+  needn't know the link format.
+- **`ContentState`** — display: recipe name, "Step n of m" plus the bare step number (the compact
+  Island shows "3/9"), section heading, clipped step text, steps done / total, whether Next /
+  Previous are enabled, whether the recipe is finished. Session:
+  `currentStepId`, `completedStepIds`, `checkedIngredientIds` (a few dozen small ints at most). No
+  photo. Compact Island shows name + progress label only; the step body is for the Lock Screen and
+  the expanded Island.
+
+**The activity is the snapshot.** When the app is killed the in-memory store is gone, but the
+activity isn't, and a later Next tap launches the app in the background to run the intent. The
+coordinator rebuilds the session from the activity at launch, before handling any intent:
+
+- For each running `Activity<ChefActivityAttributes>`: load the recipe. If it still exists, its
+  `lastModifiedDate` matches the attribute, and the activity isn't stale, seed
+  `ChefViewSessionStore` from the `ContentState` and keep the activity. Otherwise end it.
+- If more than one survived (shouldn't happen), keep the newest and end the rest.
+
+This is not the "ghost progress" the in-memory rule exists to prevent: the user can see this
+progress on their Lock Screen, and the alternative — a tap that launches Salty only for Salty to end
+the activity the user just pressed — is worse. When the activity goes, so does the copy.
+
+**Shared step math.** One pure type (recipe steps + `ChefSessionState` in, next session + display
+out) implements the current-step fallback, `goToNextStep`, `goToPreviousStep`, `canAdvance`, and
+`isFinished`. `ChefViewModel`, the voice commands and the intents all call it. It lives in the app
+target beside `ChefSessionState`; it only moves to SaltyCore if another client wants it. Unit tests
+sit beside the existing `ChefViewModelTests`.
+
+**Main app coordinator:** `ChefLiveActivityCoordinator` (`@MainActor`, `@Observable`), beside
+`ChefViewSessionStore`. iOS only. It keeps the active recipe's clipped cookable steps in memory so
+a tap while the app is alive doesn't touch the database.
+
+- Chef View appear: start or update, unless the user or the system has Live Activities off
+- Chef View disappear: end if that recipe's session is pristine; if finished, end immediately;
+  otherwise leave it up
+- Any session change for the activity's recipe (in-app buttons, voice, intents): `Activity.update`
+  with fresh content. Driven from the store, so no caller has to remember to do it
+- Switch recipes: end the previous activity, start the new one
+- Recipe watch: observe the activity's recipe row (`id`, `lastModifiedDate`) through SQLiteData
+  while an activity is running; an edit, a synced change or a delete ends it and resets the session
+  (the same rule `recipeDidChange()` applies)
+- Launch: rebuild from running activities as above
+- `staleDate` 3 hours after each update. The system ends activities at 8 hours anyway, so 8 would
+  do nothing. A long braise can legitimately sit on one step for 3 hours: the stale view says "Open
+  Salty to continue", and its buttons still work through the launch path
+
+**A tap when the library can't be read.** A cold background launch needs the recipe to work out the
+next step. With the phone locked, file protection or an external library folder (security-scoped,
+possibly a file provider) may refuse access. In that case the intent leaves the activity as it is
+and logs it; the next foreground fixes it. Verify on device (Open questions).
+
+**Deep link — tap:** `widgetURL` is `salty://recipe/<id>?chef=1&scale=…`, a separate
+`SaltyURL.chefView(recipeId:scale:)` case so existing `.recipe` call sites didn't change. Without
+`chef=1` it stays "show this recipe". `scale` is validated like everything else a link carries: a
+finite number above 0 and at most 100 (`SaltyURL.maximumLinkScale`), or ignored. It arrives through
+`MainView.open(_:)` like any link. On macOS that opens the Chef View window. On iOS Chef View is a
+`fullScreenCover` driven by `RecipeDetailViewModel.isChefViewPresented`, so `MainView` selects the
+recipe and leaves a `ChefViewRequest`; `ChefViewRequestHandler` on that recipe's detail view takes it
+and presents. Chef View already up for that recipe: nothing to do. A different recipe: that detail
+view closes its cover, and the request waits until no Chef View is visible. Never stack a second
+cover.
+
+**Settings:** Toggle, default **on** — "Show cooking on Lock Screen", subtitle mentioning the
+Dynamic Island and that the Lock Screen is visible to anyone who can see the phone. No mention of
+HomeView. Respect the system Live Activities switch. No string catalog yet; literals like Chef View.
+
+**Truncation (decided):** clip on a word boundary, then an ellipsis. Compact Island: no step body.
+Lock Screen and expanded Island: step text 400 characters, section heading 80. The step limit is a
+content budget, not the visible cut: the Lock Screen shows up to 4 lines (shrinking slightly before
+it truncates) and the expanded Island 3, and SwiftUI's own ellipsis marks the cut. (It was 140, which
+left a wide iPad Lock Screen half empty; changed 2026-11-26.) iOS caps the presentation's height, so every line
+counts: the section heading leads the step inline, greyed ("For the Dough · Mix the…"), and the
+progress bar shares a row with Previous / Next. On an iPhone 17 that took a long step from 2 lines
+to 3 on the Lock Screen; the expanded Island fits 2. The coordinator's in-memory step list
+stores the clipped strings.
+
+### App Intents
+
+| Intent | Behavior |
+| --- | --- |
+| `ChefNextStepIntent` | `LiveActivityIntent`; runs in the app. Carries `recipeId`; no-ops unless it matches the running activity. Applies the shared step math to the store; the coordinator updates the activity |
+| `ChefPreviousStepIntent` | Same, previous |
+| (later) `OpenChefViewIntent` | Shortcut phrase; same deep link as tap |
+
+The button intents keep `openAppWhenRun` false — Next on the Lock Screen must not foreground Salty.
+
+**Deduping.** Every path is one `@MainActor` mutation of the store, so a spoken "next" and a button
+tap that land together apply one after the other, as two taps on the in-app button would. Siri
+Shortcuts that arrive while the in-app listener is active are still ignored (Chef voice plan).
+
+### Phasing
+
+1. **Foundation — built 2026-11-21.** `ChefStepNavigator` (the shared step math; `ChefViewModel`
+   now calls it); `ChefActivityAttributes` in `SaltyLiveActivityShared/` (compiled into both
+   targets); `NSSupportsLiveActivities` on the app's iOS builds; `SaltyLiveActivity` target (iOS
+   only, embedded with an `ios` platform filter, no entitlements — no App Group needed) with Lock
+   Screen / Island layouts; `ChefLiveActivityCoordinator` start / update / end, recipe watch, done
+   state, and the launch-time rebuild from the activity (pulled forward from phase 2: without it a
+   killed app would leave an activity nothing updates); Settings toggle; tap → Chef View deep link.
+   Not yet verified on a device.
+2. **Controls — built 2026-11-22.** `ChefNextStepIntent` / `ChefPreviousStepIntent` in
+   `SaltyLiveActivityShared/` (hidden from Shortcuts); the hand-off is a same-named
+   `ChefStepIntentRunner` in each target (the extension's is a no-op), so no registration or `#if` on
+   target. `ChefLiveActivityCoordinator.step` waits for the launch-time rebuild, then applies
+   `ChefStepNavigator.moving` to the store. Buttons on the Lock Screen and the expanded Island.
+   Verified 2026-11-22 on the iOS 27.2 simulator (iPhone 17): Next on the Lock Screen with Salty
+   suspended moved the step without opening it; with Salty force-quit, the press launched it in the
+   background, which restored progress from the activity and then moved the step; tapping the
+   Island then opened Chef View on that step. **Still to try: an 18.x device** (the `perform()`
+   reports above) and a locked phone with a passcode.
+3. **Shortcuts alignment** — App Shortcuts phrases for next / previous / open Chef View, on the same
+   step math (voice roadmap item 3).
+4. **Later** — a small widget, which is the documented way onto HomeView; Handoff /
+   `NSUserActivity` only if asked for. Timers can then add `NSSupportsLiveActivitiesFrequentUpdates`
+   and a countdown field on `ContentState`.
+
+### Testing
+
+- Unit tests: next / previous / fallback / finished, truncation, `ContentState` ↔ session
+  round-trip, the launch rebuild (matching stamp keeps it; changed stamp, deleted recipe or a stale
+  activity ends it), recipe-edit invalidation while Chef View is closed.
+- Simulator ActivityKit previews for the layouts.
+- Device, manual: leave Chef View, step from the Lock Screen with the app suspended, foreground,
+  confirm Chef View and the mirrored external display show the step the button landed on. Repeat
+  after force-quitting Salty. Repeat with the phone locked, and with the library in an external
+  folder.
+- StandBy as a glanceable-layout check.
+
+### Open questions
+
+- Does a locked phone let a background launch open the library? Default file protection should be
+  fine after first unlock; an external library folder may not be. Decides how often the "tap can't
+  read the library" fallback actually happens.
+- Category and tag edits bump `lastModifiedDate` (`Recipe.touchLastModified`), so tagging a recipe
+  mid-cook ends its activity and, as before, resets Chef View progress next time it opens. Only
+  directions and ingredients actually invalidate positions; a narrower stamp would fix both.
+- HomeView: does it show iPhone Live Activities, and do their buttons work there? Only matters if a
+  device ever shows one.
+- Privacy manifest wording if ActivityKit adds a required-reason API — check when the extension
+  target exists; nothing in this design reads a new sensitive API on purpose.
+
+### Relation to Chef View v2
+
+- Listed under v2 candidates as **Live Activity**; widgets remain a separate follow-on.
+- Voice §3 (Siri step intents) shares the step math and the store with the Live Activity buttons.
+- Timers v2 can later push a countdown into `ContentState` when Chef View timers exist.
 
 ---
 

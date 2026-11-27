@@ -9,6 +9,9 @@
 //
 //      salty://import?url=<web address>    open Web Import on that page and scan it for a recipe
 //      salty://recipe/<id>                 show that recipe
+//      salty://recipe/<id>?chef=1&scale=0.5
+//                                          open that recipe in Chef View, ingredients scaled
+//                                          (scale is optional; the Chef View Live Activity's tap)
 //
 //  The `salty:///import` spelling other apps use (Things, OmniFocus: no host, the verb is the first
 //  path component) is read the same way, so a link typed from their example works too; links the
@@ -29,6 +32,13 @@ enum SaltyURL: Equatable, Sendable {
     case importFromWeb(URL)
     /// `salty://recipe/<id>`: show this recipe.
     case recipe(id: String)
+    /// `salty://recipe/<id>?chef=1&scale=…`: open this recipe in Chef View. `scale` is the ingredient
+    /// scale as a fraction (1.0 = unscaled); nil when the link didn't give a usable one.
+    case chefView(recipeId: String, scale: Double?)
+
+    /// The largest ingredient scale a link may ask for (100×). The scale field itself has no limit,
+    /// but a link is outside input, and nothing real needs more.
+    static let maximumLinkScale = 100.0
 
     /// The request `url` makes, or nil when it isn't a well-formed `salty://` link.
     init?(_ url: URL) {
@@ -60,7 +70,13 @@ enum SaltyURL: Equatable, Sendable {
         case "recipe":
             // Exactly one argument, the id: "/<id>" and nothing more.
             guard arguments.count == 1, let id = arguments.first, !id.isEmpty else { return nil }
-            self = .recipe(id: id)
+            let query = components.queryItems ?? []
+            if query.first(where: { $0.name == "chef" })?.value == "1" {
+                let scale = query.first(where: { $0.name == "scale" })?.value.flatMap(Self.linkScale)
+                self = .chefView(recipeId: id, scale: scale)
+            } else {
+                self = .recipe(id: id)
+            }
 
         default:
             return nil
@@ -84,10 +100,28 @@ enum SaltyURL: Equatable, Sendable {
         case .recipe(let id):
             components.host = "recipe"
             components.path = "/" + id
+        case .chefView(let id, let scale):
+            components.host = "recipe"
+            components.path = "/" + id
+            var query = [URLQueryItem(name: "chef", value: "1")]
+            // Unscaled is the default, so it isn't spelled out.
+            if let scale, Self.linkScale(String(scale)) != nil, abs(scale - 1.0) > 0.001 {
+                query.append(URLQueryItem(name: "scale", value: String(scale)))
+            }
+            components.queryItems = query
         }
         // Scheme and host are fixed strings and the arguments are percent-encoded by URLComponents,
         // so this can only fail for an id URLComponents refuses in a path, which recipe ids never are.
         return components.url ?? URL(string: "\(Self.scheme)://")!
+    }
+
+    /// A link's `scale` value, or nil unless it's a finite number above zero and at most
+    /// `maximumLinkScale`.
+    private static func linkScale(_ value: String) -> Double? {
+        guard let scale = Double(value), scale.isFinite, scale > 0, scale <= maximumLinkScale else {
+            return nil
+        }
+        return scale
     }
 
     /// The web page an import link names: an http(s) address, with `https://` assumed when the

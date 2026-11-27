@@ -140,6 +140,10 @@ struct RecipeDetailView: View {
                     )
                 }
                 #endif
+                #if os(iOS)
+                // A tap on the Chef View Live Activity lands here.
+                .modifier(ChefViewRequestHandler(viewModel: viewModel))
+                #endif
             } else {
                 ProgressView("Loading recipe...")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

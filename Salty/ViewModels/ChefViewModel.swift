@@ -34,13 +34,16 @@ final class ChefViewModel {
         didSet { recipeDidChange() }
     }
 
-    /// Direction rows as Chef View shows them, headings included. Derived once per recipe snapshot
-    /// rather than parsed on every access: the list asks per row whether a step is current.
-    private(set) var steps: [DirectionStep] = []
+    /// The step rules, built once per recipe snapshot rather than parsed on every access: the list
+    /// asks per row whether a step is current. Shared with the Live Activity, so both move the same way.
+    private(set) var navigator = ChefStepNavigator(steps: [])
+
+    /// Direction rows as Chef View shows them, headings included.
+    var steps: [DirectionStep] { navigator.steps }
 
     /// Just the numbered steps — headings orient the cook but are never "current" and can't be
     /// stepped onto.
-    private(set) var cookableSteps: [DirectionStep] = []
+    var cookableSteps: [DirectionStep] { navigator.cookableSteps }
 
     private let sessionStore: ChefViewSessionStore
 
@@ -89,8 +92,7 @@ final class ChefViewModel {
     /// the recipe: that progress is positions in the directions and ingredients, and after an edit
     /// it would highlight the wrong step and check the wrong ingredient.
     private func recipeDidChange() {
-        steps = DirectionStep.steps(from: recipe?.directions ?? [])
-        cookableSteps = steps.filter { !$0.isHeading }
+        navigator = ChefStepNavigator(directions: recipe?.directions ?? [])
         guard let recipe else { return }
         let session = sessionStore.state(for: recipeId)
         if !session.isPristine, session.recipeLastModifiedDate != recipe.lastModifiedDate {
@@ -106,26 +108,14 @@ final class ChefViewModel {
 
     /// The step in focus. Falls back to the first cookable step so Chef View always opens on
     /// something, without having to write that choice into the session up front.
-    var currentStep: DirectionStep? {
-        let cookable = cookableSteps
-        if let id = session.currentStepId, let match = cookable.first(where: { $0.id == id }) {
-            return match
-        }
-        return cookable.first
-    }
+    var currentStep: DirectionStep? { navigator.currentStep(in: session) }
 
     /// "Step 3 of 9" — nil when the recipe has no directions to count.
-    var currentStepProgressLabel: String? {
-        guard let number = currentStep?.number, totalStepCount > 0 else { return nil }
-        return "Step \(number) of \(totalStepCount)"
-    }
+    var currentStepProgressLabel: String? { navigator.progressLabel(in: session) }
 
     /// The section heading the current step falls under, if the recipe uses them. Focus mode shows
     /// it above the step, since it never renders heading rows of its own.
-    var currentSectionHeading: String? {
-        guard let current = currentStep else { return nil }
-        return steps.last(where: { $0.isHeading && $0.id < current.id })?.text
-    }
+    var currentSectionHeading: String? { navigator.sectionHeading(in: session) }
 
     func isCurrent(_ step: DirectionStep) -> Bool {
         !step.isHeading && step.id == currentStep?.id
@@ -142,53 +132,32 @@ final class ChefViewModel {
         update { $0.currentStepId = step.id }
     }
 
-    var canGoToPreviousStep: Bool {
-        guard let current = currentStep else { return false }
-        return cookableSteps.first?.id != current.id
-    }
+    var canGoToPreviousStep: Bool { navigator.canGoToPreviousStep(in: session) }
 
     /// True while there's another step to move onto. False on the last step — where "Next" still
     /// works, completing that step and finishing the recipe.
-    var canGoToNextStep: Bool {
-        guard let current = currentStep else { return false }
-        return cookableSteps.last?.id != current.id
-    }
+    var canGoToNextStep: Bool { navigator.canGoToNextStep(in: session) }
 
     /// True while "Next" still has something to do: a step to move onto, or a current step that
     /// hasn't been checked off yet. Only false once the last step is done — so the button can be
     /// disabled in place rather than swapped out for something else, and the cook is never left on
     /// a final step with no way to check it off.
-    var canAdvance: Bool {
-        guard let current = currentStep else { return false }
-        return canGoToNextStep || !session.completedStepIds.contains(current.id)
-    }
+    var canAdvance: Bool { navigator.canAdvance(in: session) }
 
     /// Completes the current step and moves on. On the last step it completes without moving,
     /// which is what flips `isFinished` and surfaces "Made It!".
     func goToNextStep() {
-        let cookable = cookableSteps
-        guard let current = currentStep,
-              let position = cookable.firstIndex(where: { $0.id == current.id }) else { return }
-        let next = cookable.indices.contains(position + 1) ? cookable[position + 1] : nil
-        update {
-            $0.completedStepIds.insert(current.id)
-            if let next { $0.currentStepId = next.id }
-        }
+        guard currentStep != nil else { return }
+        let navigator = navigator
+        update { $0 = navigator.advancing($0) }
     }
 
     /// Steps back and un-completes the step landed on — going back means redoing it, and without
     /// this, stepping back and forth would leave everything marked done.
     func goToPreviousStep() {
-        let cookable = cookableSteps
-        guard let current = currentStep,
-              let position = cookable.firstIndex(where: { $0.id == current.id }),
-              position > 0 else { return }
-        let previous = cookable[position - 1]
-        update {
-            $0.currentStepId = previous.id
-            $0.completedStepIds.remove(previous.id)
-            $0.completedStepIds.remove(current.id)
-        }
+        guard canGoToPreviousStep else { return }
+        let navigator = navigator
+        update { $0 = navigator.goingBack($0) }
     }
 
     func toggleCompleted(_ step: DirectionStep) {
@@ -203,17 +172,9 @@ final class ChefViewModel {
     }
 
     /// Every numbered step checked off. Drives the finish state (and the "Made It!" button).
-    var isFinished: Bool {
-        let cookable = cookableSteps
-        guard !cookable.isEmpty else { return false }
-        let completed = session.completedStepIds
-        return cookable.allSatisfy { completed.contains($0.id) }
-    }
+    var isFinished: Bool { navigator.isFinished(session) }
 
-    var completedStepCount: Int {
-        let completed = session.completedStepIds
-        return cookableSteps.count(where: { completed.contains($0.id) })
-    }
+    var completedStepCount: Int { navigator.completedStepCount(in: session) }
 
     // MARK: - Voice commands
 
