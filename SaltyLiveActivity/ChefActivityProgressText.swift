@@ -2,7 +2,7 @@
 //  ChefActivityProgressText.swift
 //  SaltyLiveActivity
 //
-//  "Step 3 of 9" where there's room for it; just "3/9" in the compact Dynamic Island, which has a
+//  "Step 3 of 9" where there's room for it; just "3/9" in the compact Dynamic Island, which fits a
 //  few characters at most. A check mark once every step is done.
 //
 

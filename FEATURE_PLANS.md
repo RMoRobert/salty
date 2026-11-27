@@ -976,6 +976,18 @@ progress bar shares a row with Previous / Next. On an iPhone 17 that took a long
 to 3 on the Lock Screen; the expanded Island fits 2. The coordinator's in-memory step list
 stores the clipped strings.
 
+**Look (decided 2026-11-27, against the HIG's Live Activities page):** the glyph is a solid salt-shaker
+silhouette traced from the app icon, not the app icon itself (the HIG: a logo mark without a
+container, never the whole icon) and not a generic fork and knife. Everything is tinted the icon
+background's blue (`SaltyBlue`, in the extension's asset catalog), including the key line. In the
+expanded Island the icon and the step count sit beside the camera, pushed in against it: left at the
+region edges they poked into the island's rounded corners and were clipped (the HIG asks for content
+wrapped tightly around the camera and concentric margins). The expanded Island is capped at 160pt
+high, which is why it fits 2 lines of step text and not 3. The Lock Screen uses the HIG's 14pt margin.
+The minimal presentation (several Live Activities at once) shows the shaker inside a ring of steps
+done, since the HIG prefers live information there over a static logo. The compact presentation
+keeps the plain shaker, as its trailing side already shows "2/4".
+
 ### App Intents
 
 | Intent | Behavior |

@@ -32,7 +32,7 @@ struct ChefActivityStepButtons: View {
             .disabled(!state.canAdvance)
         }
         .buttonStyle(.bordered)
-        .tint(.orange)
+        .tint(.saltyBlue)
     }
 }
 

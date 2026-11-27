@@ -35,11 +35,13 @@ struct ChefActivityLockScreenView: View {
                     ProgressView(value: Double(state.completedStepCount), total: Double(state.totalStepCount))
                         .accessibilityLabel("Steps done")
                         .accessibilityValue("\(state.completedStepCount) of \(state.totalStepCount)")
+                        .tint(.saltyBlue)
                     ChefActivityStepButtons(recipeId: recipeId, state: state)
                         .fixedSize()
                 }
             }
         }
-        .padding()
+        // The HIG's standard Lock Screen margin for Live Activities, which lines them up with notifications.
+        .padding(14)
     }
 }
