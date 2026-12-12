@@ -14,6 +14,9 @@ enum ChefActivityText {
     /// Step text on the Lock Screen and the expanded Dynamic Island. Four lines on an iPad Lock Screen
     /// hold roughly 300 characters; the view's line limit does the visible cut.
     static let stepLimit = 400
+    /// Step text in the Now Cooking widget's large and full-page sizes, which show far more than the
+    /// Lock Screen and aren't bound by ActivityKit's budget (the widget reads a file in the App Group).
+    static let widgetStepLimit = 1_000
     /// Section headings and the recipe name.
     static let headingLimit = 80
 

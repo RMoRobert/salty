@@ -3,7 +3,7 @@
 //  SaltyLiveActivity
 //
 //  The Lock Screen (and notification banner) presentation: recipe, the current step, then progress
-//  beside Previous and Next.
+//  beside Previous and Next. The medium Now Cooking widget shows the same, with a line less of step.
 //
 
 import SwiftUI
@@ -13,6 +13,7 @@ struct ChefActivityLockScreenView: View {
     let recipeId: String
     let state: ChefActivityAttributes.ContentState
     let isStale: Bool
+    var stepLineLimit = 4
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -27,7 +28,7 @@ struct ChefActivityLockScreenView: View {
                 Spacer()
                 ChefActivityProgressText(state: state)
             }
-            ChefActivityStepText(state: state, isStale: isStale, lineLimit: 4)
+            ChefActivityStepText(state: state, isStale: isStale, lineLimit: stepLineLimit)
             if state.totalStepCount > 0 {
                 // One row for both, so the step text gets the line a separate progress row would take
                 // (iOS caps the Lock Screen presentation's height).
@@ -41,7 +42,5 @@ struct ChefActivityLockScreenView: View {
                 }
             }
         }
-        // The HIG's standard Lock Screen margin for Live Activities, which lines them up with notifications.
-        .padding(14)
     }
 }

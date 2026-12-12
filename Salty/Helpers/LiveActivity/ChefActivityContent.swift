@@ -35,6 +35,19 @@ enum ChefActivityContent {
         )
     }
 
+    /// The current step for the Now Cooking widget, clipped to the widget's larger budget. Nil when the
+    /// recipe has no steps.
+    static func widgetStepText(navigator: ChefStepNavigator, session: ChefSessionState) -> String? {
+        navigator.currentStep(in: session).map { ChefActivityText.clipped($0.text, to: ChefActivityText.widgetStepLimit) }
+    }
+
+    /// The step after the current one, for the widget's "Up Next" line. Nil on the last step and once
+    /// the recipe is finished.
+    static func nextStepText(navigator: ChefStepNavigator, session: ChefSessionState) -> String? {
+        guard !navigator.isFinished(session), let next = navigator.nextStep(in: session) else { return nil }
+        return ChefActivityText.clipped(next.text, to: ChefActivityText.stepLimit)
+    }
+
     /// The cooking session an activity was showing, for rebuilding progress after the app was killed.
     static func session(
         from state: ChefActivityAttributes.ContentState,

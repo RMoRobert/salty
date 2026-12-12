@@ -30,7 +30,8 @@ struct ChefView: View {
 
     @AppStorage(ChefViewDisplayStyle.storageKey) private var displayStyle: ChefViewDisplayStyle = .continuous
     @AppStorage(ChefViewTextSize.storageKey) private var textSizeLevel = ChefViewTextSize.defaultLevel
-    @AppStorage(ChefVoiceSupport.enabledStorageKey) private var isVoiceCommandsEnabled = false
+    /// Off at launch; see ChefVoiceCommandsState.
+    @State private var voiceCommands = ChefVoiceCommandsState.shared
     /// Reads steps aloud, for the speaker button and the "read step" voice command.
     @State private var speaker = ChefStepSpeaker()
 
@@ -73,7 +74,7 @@ struct ChefView: View {
                 viewModel: viewModel,
                 displayStyle: $displayStyle,
                 textSizeLevel: $textSizeLevel,
-                isVoiceCommandsEnabled: $isVoiceCommandsEnabled,
+                isVoiceCommandsEnabled: $voiceCommands.isEnabled,
                 isCompact: isCompact,
                 showsIngredientsButton: isCompact && viewModel.recipe != nil,
                 // Only where there are steps to command, and only on systems that can listen.
@@ -223,7 +224,7 @@ struct ChefView: View {
             }
             // On the step area rather than the whole view: voice commands exist only where there
             // are steps, and the status strip belongs just under the header.
-            .chefVoiceCommands(viewModel: viewModel, speaker: speaker, isEnabled: $isVoiceCommandsEnabled)
+            .chefVoiceCommands(viewModel: viewModel, speaker: speaker, isEnabled: $voiceCommands.isEnabled)
             // A reading belongs to the step it was about; moving on cuts it off.
             .onChange(of: viewModel.currentStep?.id) { speaker.stop() }
         }

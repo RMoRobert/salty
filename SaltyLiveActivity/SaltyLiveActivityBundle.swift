@@ -2,8 +2,8 @@
 //  SaltyLiveActivityBundle.swift
 //  SaltyLiveActivity
 //
-//  The extension's entry point. It hosts the Chef View Live Activity and nothing else: no Home Screen
-//  widgets in v1 (see "Chef Live Activity" in FEATURE_PLANS.md).
+//  The extension's entry point: the Chef View Live Activity and the Now Cooking widget (see "Chef Live
+//  Activity" in FEATURE_PLANS.md).
 //
 
 import SwiftUI
@@ -13,5 +13,6 @@ import WidgetKit
 struct SaltyLiveActivityBundle: WidgetBundle {
     var body: some Widget {
         ChefLiveActivity()
+        ChefNowCookingWidget()
     }
 }

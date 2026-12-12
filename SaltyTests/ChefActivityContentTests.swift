@@ -106,6 +106,35 @@ struct ChefActivityContentTests {
         #expect(bytes < 3_072)
     }
 
+    // MARK: - Widget extras
+
+    @Test func nextStepSkipsHeadingsAndEndsOnTheLastStep() {
+        var session = ChefSessionState()
+        #expect(ChefActivityContent.nextStepText(navigator: navigator, session: session) == "Knead for ten minutes.")
+        session.currentStepId = 2
+        #expect(ChefActivityContent.nextStepText(navigator: navigator, session: session) == "Shape the loaf.")
+        session.currentStepId = 4
+        #expect(ChefActivityContent.nextStepText(navigator: navigator, session: session) == nil)
+    }
+
+    @Test func finishedRecipeHasNoNextStep() {
+        var session = ChefSessionState()
+        session.currentStepId = 1
+        session.completedStepIds = [1, 2, 4]
+        #expect(ChefActivityContent.nextStepText(navigator: navigator, session: session) == nil)
+    }
+
+    @Test func widgetStepTextKeepsMoreThanTheActivity() {
+        let longText = String(repeating: "stir gently ", count: 60)
+        let longStep = ChefStepNavigator(directions: [Direction(id: "d1", text: longText)])
+        let state = ChefActivityContent.state(recipeName: "Loaf", navigator: longStep, session: ChefSessionState())
+        let widgetText = ChefActivityContent.widgetStepText(navigator: longStep, session: ChefSessionState())
+
+        #expect((state.stepText?.count ?? 0) <= ChefActivityText.stepLimit)
+        #expect((widgetText?.count ?? 0) > ChefActivityText.stepLimit)
+        #expect((widgetText?.count ?? 0) <= ChefActivityText.widgetStepLimit)
+    }
+
     // MARK: - Restoring
 
     @Test func sessionRoundTripsThroughTheContent() {

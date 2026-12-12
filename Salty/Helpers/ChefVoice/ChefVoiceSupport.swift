@@ -3,7 +3,8 @@
 //  Salty
 //
 //  The parts of Chef View voice commands that every OS version can see: whether the feature exists
-//  here at all, and the settings keys. Everything else is iOS/macOS 26+ (`SpeechAnalyzer`).
+//  here at all, and the diagnostics setting. (Whether Voice Commands are on lives in
+//  ChefVoiceCommandsState, for this launch only.) Everything else is iOS/macOS 26+ (`SpeechAnalyzer`).
 //
 
 import Speech
@@ -18,9 +19,6 @@ enum ChefVoiceSupport {
             false
         }
     }
-
-    /// The Voice Commands toggle, remembered per device.
-    static let enabledStorageKey = "chefViewVoiceCommandsEnabled"
 
     #if DEBUG
     /// Debug builds only: the phase 0 diagnostics panel (see ChefVoiceDiagnosticsPanel).

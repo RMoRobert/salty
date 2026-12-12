@@ -20,7 +20,7 @@ struct ChefLiveActivitySettingsSection: View {
         } header: {
             Text("Chef View")
         } footer: {
-            Text("While you cook in Chef View, the current step shows on the Lock Screen and in the Dynamic Island. Anyone who can see your phone can see it. Live Activities must also be allowed for Salty in the Settings app.")
+            Text("While you have a recipe open in Chef View, the current step shows in the Dynamic Island and on the lock screen, even while locked. (Live Activities must also be allowed for Salty.)")
                 .font(.caption)
         }
     }

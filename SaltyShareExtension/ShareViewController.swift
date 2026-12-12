@@ -32,6 +32,12 @@ final class ShareViewController: UIViewController {
         Task { await handOff() }
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        hasAppeared = true
+        closeAfterReadingTimeIfReady()
+    }
+
     private func handOff() async {
         let outcome: SentToSaltyView.Outcome
         if let page = await SharedPage.url(in: extensionContext),
@@ -56,12 +62,33 @@ final class ShareViewController: UIViewController {
         view.addSubview(host.view)
         host.didMove(toParent: self)
 
-        // A success needs no acknowledging: the sheet goes away on its own, as a "Saved" banner does.
         if case .sent = outcome {
-            Task {
-                try? await Task.sleep(for: .seconds(1.8))
-                finish()
-            }
+            wasSent = true
+            closeAfterReadingTimeIfReady()
+        }
+    }
+
+    // MARK: - Closing on its own
+
+    /// How long "Sent to Salty" stays up once the sheet has finished sliding in.
+    private static let readingTime: Duration = .seconds(3)
+
+    private var hasAppeared = false
+    private var wasSent = false
+    private var isClosing = false
+
+    /// A success needs no acknowledging: the sheet goes away on its own, as a "Saved" banner does. The
+    /// countdown starts once the sheet is fully on screen *and* the page is in the inbox, whichever comes
+    /// last -- it used to start at the hand-off, while the sheet was still sliding up, which left the
+    /// message readable for barely a second. Not with VoiceOver or Switch Control running: they need the
+    /// time it takes, and Done is there.
+    private func closeAfterReadingTimeIfReady() {
+        guard hasAppeared, wasSent, !isClosing,
+              !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return }
+        isClosing = true
+        Task {
+            try? await Task.sleep(for: Self.readingTime)
+            finish()
         }
     }
 

@@ -123,7 +123,7 @@ struct RecipeDetailView: View {
                             openChefView(recipe: recipe)
                         }
                         #if os(macOS)
-                        .help("Cook from this recipe in Chef View")
+                        .help("Open this recipe in Chef View")
                         #endif
                     }
                 }

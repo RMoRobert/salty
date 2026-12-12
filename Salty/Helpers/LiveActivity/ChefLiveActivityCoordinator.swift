@@ -18,6 +18,9 @@
 //
 //  Unlike `ChefExternalDisplayCoordinator`, the activity outlives Chef View on purpose.
 //
+//  It also feeds the Now Cooking widget (ChefWidgetFeed): every recipe opened in Chef View goes on the
+//  widget's recent list, and whatever the activity shows, the widget shows too.
+//
 
 #if os(iOS)
 import ActivityKit
@@ -59,21 +62,41 @@ final class ChefLiveActivityCoordinator {
         let recipeId: String
         let recipeLastModifiedDate: Date
         var recipeName: String
+        let openLink: URL
         let navigator: ChefStepNavigator
         var lastState: ChefActivityAttributes.ContentState
+        /// The stale date sent with `lastState`.
+        var freshUntil: Date
 
         init(
             activity: Activity<ChefActivityAttributes>,
             recipeName: String,
             navigator: ChefStepNavigator,
-            lastState: ChefActivityAttributes.ContentState
+            lastState: ChefActivityAttributes.ContentState,
+            freshUntil: Date
         ) {
             activityId = activity.id
             recipeId = activity.attributes.recipeId
             recipeLastModifiedDate = activity.attributes.recipeLastModifiedDate
+            openLink = activity.attributes.openLink
             self.recipeName = recipeName
             self.navigator = navigator
             self.lastState = lastState
+            self.freshUntil = freshUntil
+        }
+
+        /// The same content, for the Now Cooking widget, plus the longer step and the one after it that
+        /// its large sizes have room for.
+        var widgetCooking: ChefWidgetSnapshot.Cooking {
+            let session = ChefActivityContent.session(from: lastState, recipeLastModifiedDate: recipeLastModifiedDate)
+            return .init(
+                recipeId: recipeId,
+                openLink: openLink,
+                state: lastState,
+                freshUntil: freshUntil,
+                stepText: ChefActivityContent.widgetStepText(navigator: navigator, session: session),
+                nextStepText: ChefActivityContent.nextStepText(navigator: navigator, session: session)
+            )
         }
 
         /// Whether the activity is still on screen; the user can swipe it away.
@@ -86,7 +109,11 @@ final class ChefLiveActivityCoordinator {
     @ObservationIgnored @Dependency(\.defaultDatabase) private var database
     @ObservationIgnored private let logger = Logger(subsystem: "Salty", category: "LiveActivity")
 
-    @ObservationIgnored private var tracked: Tracked?
+    @ObservationIgnored private let widgetFeed = ChefWidgetFeed()
+
+    @ObservationIgnored private var tracked: Tracked? {
+        didSet { widgetFeed.show(cooking: tracked?.widgetCooking) }
+    }
     /// Watches the tracked recipe's row for edits and deletion.
     @ObservationIgnored private var recipeWatch: Task<Void, Never>?
     /// Set when the recipe changed while its Chef View was on screen; the activity ends when it closes.
@@ -107,7 +134,12 @@ final class ChefLiveActivityCoordinator {
         store.onSessionChange = { [weak self] recipeId in
             self?.sessionDidChange(recipeId: recipeId)
         }
-        restoreTask = Task { await restoreRunningActivities() }
+        restoreTask = Task {
+            await restoreRunningActivities()
+            // A step the widget kept from a previous run with no activity left behind it.
+            if tracked == nil { widgetFeed.show(cooking: nil) }
+        }
+        Task { await refreshWidgetRecipes() }
     }
 
     /// Whether to show an activity at all: the in-app setting and the system's switch.
@@ -119,6 +151,12 @@ final class ChefLiveActivityCoordinator {
 
     func chefViewAppeared(recipe: Recipe, scaleFactor: Double) {
         visibleChefViews[recipe.id, default: 0] += 1
+        // The widget's recent list doesn't depend on the Live Activity setting.
+        widgetFeed.chefViewOpened(
+            recipeId: recipe.id,
+            name: recipe.name,
+            openLink: SaltyURL.chefView(recipeId: recipe.id, scale: scaleFactor).url
+        )
         guard isEnabled else { return }
 
         let navigator = ChefStepNavigator(directions: recipe.directions)
@@ -282,7 +320,8 @@ final class ChefLiveActivityCoordinator {
                 activity: activity,
                 recipeName: recipe.name,
                 navigator: ChefStepNavigator(directions: recipe.directions),
-                lastState: state
+                lastState: state,
+                freshUntil: activity.content.staleDate ?? freshUntil()
             )
             restored = true
             watchRecipe(id: recipe.id)
@@ -292,6 +331,30 @@ final class ChefLiveActivityCoordinator {
             logger.info("Restored Chef View progress for \(recipe.id) from its Live Activity")
             // Through the store's normal path, so a pristine or finished session is ended by the usual rules.
             store.update(recipeId: recipe.id) { $0 = session }
+        }
+    }
+
+    // MARK: - Widget
+
+    /// Brings the widget's recent list in line with the library at launch: names edited since, and
+    /// recipes deleted (or from a library no longer open) dropped.
+    private func refreshWidgetRecipes() async {
+        let ids = widgetFeed.recentRecipeIds
+        guard !ids.isEmpty else { return }
+        do {
+            let names = try await database.read { db in
+                var names: [String: String] = [:]
+                for id in ids {
+                    if let recipe = try Recipe.where({ $0.id.eq(id) }).fetchOne(db) {
+                        names[id] = recipe.name
+                    }
+                }
+                return names
+            }
+            widgetFeed.refreshRecentRecipes(names: names)
+        } catch {
+            // Leave the list as it is; it's only a shortcut list.
+            logger.error("Couldn't check the Now Cooking widget's recipes: \(error)")
         }
     }
 
@@ -307,13 +370,20 @@ final class ChefLiveActivityCoordinator {
         let state = ChefActivityContent.state(
             recipeName: recipe.name, navigator: navigator, session: store.state(for: recipe.id)
         )
+        let staleDate = freshUntil()
         do {
             let activity = try Activity.request(
                 attributes: attributes,
-                content: ActivityContent(state: state, staleDate: freshUntil()),
+                content: ActivityContent(state: state, staleDate: staleDate),
                 pushType: nil
             )
-            tracked = Tracked(activity: activity, recipeName: recipe.name, navigator: navigator, lastState: state)
+            tracked = Tracked(
+                activity: activity,
+                recipeName: recipe.name,
+                navigator: navigator,
+                lastState: state,
+                freshUntil: staleDate
+            )
             recipeChangedWhileVisible = false
             watchRecipe(id: recipe.id)
         } catch {
@@ -332,9 +402,10 @@ final class ChefLiveActivityCoordinator {
             return
         }
         tracked.lastState = state
+        tracked.freshUntil = freshUntil()
         self.tracked = tracked
         let activityId = tracked.activityId
-        let content = ActivityContent(state: state, staleDate: freshUntil())
+        let content = ActivityContent(state: state, staleDate: tracked.freshUntil)
         enqueue { await ActivityCalls.update(activityId: activityId, content: content) }
     }
 

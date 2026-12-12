@@ -7,8 +7,8 @@
 //  A share extension isn't allowed to open its app (there is no supported way; see the Apple forum
 //  threads behind FEATURE_PLANS "Browser hand-off"), so the extension leaves the page's address here,
 //  in the App Group container both it and the app can reach, and says "Sent to Salty". The app takes
-//  the pages out one at a time -- when it comes to the front, and as each import closes -- and opens
-//  Web Import on them (see `MainView`). macOS needs none of this: its extension opens the
+//  the pages out one at a time -- when it comes to the front, and as each import closes -- and asks
+//  whether to open Web Import on each (see `MainView`). macOS needs none of this: its extension opens the
 //  `salty://import` link directly.
 //
 
@@ -36,17 +36,23 @@ enum ImportInbox {
         appGroupID.map { "\($0).importInboxDidAppend" }
     }
 
-    /// Queues a page for the app to open. Called by the share extension.
+    /// Queues a page for the app to open, unless it is already waiting. Called by the share extension.
     static func append(_ page: URL) {
         guard let defaults else { return }
-        var pages = defaults.stringArray(forKey: pagesKey) ?? []
-        pages.append(page.absoluteString)
-        defaults.set(pages, forKey: pagesKey)
+        let pages = defaults.stringArray(forKey: pagesKey) ?? []
+        defaults.set(queue(pages, adding: page), forKey: pagesKey)
         if let name = didAppendNotificationName {
             CFNotificationCenterPostNotification(
                 CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true
             )
         }
+    }
+
+    /// `pages` with `page` added at the end -- unless it is already there, so sharing a page twice before
+    /// opening Salty asks about it once. Matches the exact address only: the same recipe reached by two
+    /// different links is still two pages.
+    static func queue(_ pages: [String], adding page: URL) -> [String] {
+        pages.contains(page.absoluteString) ? pages : pages + [page.absoluteString]
     }
 
     /// Removes and returns the page that has waited longest, or nil when none is waiting.

@@ -6,8 +6,9 @@
 //  address and opens Web Import on it. On iOS this is the supported way to put Salty in the share
 //  sheet -- a one-action shortcut set to accept URLs from the share sheet -- since a share extension
 //  isn't allowed to open its app. The system brings the app forward, then perform() hands the page's
-//  `salty://import` link to `SaltyLinkInbox.open`, and a main window opens it exactly as it opens the
-//  link a bookmarklet sends -- one entry point to keep working. (It used to return `OpenURLIntent` on
+//  `salty://import` link to `SaltyLinkInbox.open`, and a main window opens it as it opens the link a
+//  bookmarklet sends -- one entry point to keep working -- except that it doesn't ask "Import shared
+//  recipe from web?" first: running the action already said so. (It used to return `OpenURLIntent` on
 //  that link, which Shortcuts refuses for a custom scheme; see SaltyLinkInbox.)
 //
 

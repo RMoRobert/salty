@@ -117,8 +117,13 @@ class RecipeNavigationSplitViewModel {
     /// are reset so the recipe can be seen). `reconcileSelection()` clears it when the row shows up.
     private(set) var pendingRecipeID: String?
     var draftRecipe: Recipe?
-    /// A page a `salty://import` link (or the Shortcuts action) asked Web Import to open. The root view
-    /// presents the importer on it -- a cover on iOS, a window on macOS -- and clears this.
+    /// A page that arrived from outside the app -- the share sheet or a `salty://import` link -- waiting
+    /// for the user to say whether to import it. Nothing opens on its own: `MainView` asks first, and
+    /// only `acceptWebImportOffer(_:)` turns the page into a `webImportRequest`, so someone who shared a
+    /// page earlier and opens Salty for something else isn't put into Web Import. See `receiveWebImport`.
+    private(set) var webImportOffer: URL?
+    /// A page the user agreed to open in Web Import. The root view presents the importer on it -- a
+    /// cover on iOS, a window on macOS -- and clears this.
     var webImportRequest: URL?
     #if os(iOS)
     /// Whether the Web Import cover is up, however it was opened; kept current by the root view. The
@@ -370,6 +375,29 @@ class RecipeNavigationSplitViewModel {
         guard fullRecipe(id: recipeId) != nil else { return false }
         revealRecipe(id: recipeId)
         return true
+    }
+
+    /// A page for Web Import from outside the app. `askFirst` is false only for the Shortcuts action,
+    /// where running it already said "import this", so Web Import opens at once; the share sheet and
+    /// links are offered first (`webImportOffer`). A newer page replaces one still being asked about.
+    func receiveWebImport(_ page: URL, askFirst: Bool) {
+        if askFirst {
+            webImportOffer = page
+        } else {
+            webImportRequest = page
+        }
+    }
+
+    /// The user chose Import. Takes the page rather than reading `webImportOffer`, because the alert may
+    /// clear the offer (as it dismisses) before or after it runs this.
+    func acceptWebImportOffer(_ page: URL) {
+        webImportOffer = nil
+        webImportRequest = page
+    }
+
+    /// The user chose Cancel: the page is dropped and the library stays as it was.
+    func declineWebImportOffer() {
+        webImportOffer = nil
     }
 
     /// Selects a recipe and brings it into view, wherever the list was.

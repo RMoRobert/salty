@@ -75,7 +75,7 @@ struct ExternalChefDisplayView: View {
         ContentUnavailableView {
             Label("Chef View", systemImage: "frying.pan")
         } description: {
-            Text("Open a recipe from Salty in Chef View on your iPhone or iPad, and it will appear here.")
+            Text("Open a recipe from Salty in Chef View, and it will appear here.")
         }
         .dynamicTypeSize(ChefViewTextSize.externalDisplayTypeSize(forScale: fontScale))
     }

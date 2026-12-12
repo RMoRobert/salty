@@ -47,6 +47,14 @@ struct ChefStepNavigator: Equatable, Sendable {
         return steps.last(where: { $0.isHeading && $0.id < current.id })?.text
     }
 
+    /// The step Next moves onto: the numbered step after the current one, or nil on the last step.
+    func nextStep(in session: ChefSessionState) -> DirectionStep? {
+        guard let current = currentStep(in: session),
+              let position = cookableSteps.firstIndex(where: { $0.id == current.id }),
+              cookableSteps.indices.contains(position + 1) else { return nil }
+        return cookableSteps[position + 1]
+    }
+
     /// "Step 3 of 9" — nil when the recipe has no directions to count.
     func progressLabel(in session: ChefSessionState) -> String? {
         guard let number = currentStep(in: session)?.number, !cookableSteps.isEmpty else { return nil }

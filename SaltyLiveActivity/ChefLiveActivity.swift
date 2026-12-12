@@ -16,6 +16,9 @@ struct ChefLiveActivity: Widget {
             ChefActivityLockScreenView(
                 recipeId: context.attributes.recipeId, state: context.state, isStale: context.isStale
             )
+                // The HIG's standard Lock Screen margin for Live Activities, which lines them up with
+                // notifications.
+                .padding(14)
                 .widgetURL(context.attributes.openLink)
         } dynamicIsland: { context in
             DynamicIsland {

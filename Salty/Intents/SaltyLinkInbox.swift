@@ -30,6 +30,7 @@ final class SaltyLinkInbox {
     /// wait for a window nothing creates.
     static func open(_ link: SaltyURL) {
         #if os(macOS)
+        shared.openedThroughWorkspace = link
         NSWorkspace.shared.open(link.url)
         #else
         shared.request(link)
@@ -50,5 +51,19 @@ final class SaltyLinkInbox {
         guard let link = pending else { return nil }
         pending = nil
         return link
+    }
+
+    /// macOS: the link an intent last opened through the workspace, until a window claims it.
+    @ObservationIgnored private var openedThroughWorkspace: SaltyURL?
+
+    /// Whether `link`, arriving at a window as an opened URL, is the one an intent just opened (on macOS
+    /// intents go through a URL; see `open(_:)`), so the window treats it as asked for in Shortcuts
+    /// rather than handed over from outside -- Web Import opens without asking first. True once: the
+    /// claim is used up. Kept in memory rather than marked in the URL, because a marker in the URL
+    /// would let any page or app that opens a `salty://import` link skip the question too.
+    func claimIntentLink(_ link: SaltyURL) -> Bool {
+        guard openedThroughWorkspace == link else { return false }
+        openedThroughWorkspace = nil
+        return true
     }
 }
