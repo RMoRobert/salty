@@ -79,6 +79,7 @@ struct ChefView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            #if !os(macOS)
             ChefViewHeaderBar(
                 viewModel: viewModel,
                 displayStyle: $displayStyle,
@@ -91,6 +92,7 @@ struct ChefView: View {
                 onDone: { dismiss() }
             )
             Divider()
+            #endif
             content
         }
         .background(
@@ -115,6 +117,19 @@ struct ChefView: View {
         .persistentSystemOverlays(.hidden)
         #endif
         .navigationTitle(viewModel.recipeName)
+        #if os(macOS)
+        // The Mac's header is the window's unified toolbar, beside the recipe name in the title bar,
+        // rather than a second bar repeating the name inside the window.
+        .toolbar {
+            ChefViewToolbar(
+                viewModel: viewModel,
+                displayStyle: $displayStyle,
+                textSizeLevel: $textSizeLevel,
+                isVoiceCommandsEnabled: $voiceCommands.isEnabled,
+                showsVoiceCommandsButton: ChefVoiceSupport.isAvailable && !viewModel.steps.isEmpty
+            )
+        }
+        #endif
         .task { await viewModel.loadRecipeIfNeeded() }
         // Paired explicitly rather than relying on task cancellation: the display must come back
         // under the system's control the moment Chef View goes away, on every exit path. The

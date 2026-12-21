@@ -233,6 +233,8 @@ struct SaltyApp: App {
                 .environment(chefSessionStore)
         }
         .defaultSize(width: 1100, height: 760)
+        // Title and Chef View's controls share one bar (see ChefViewToolbar).
+        .windowToolbarStyle(.unified)
 
         Settings {
             SettingsView()
