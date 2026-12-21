@@ -16,7 +16,7 @@
 //
 
 import Foundation
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import ActivityKit
 #endif
 
@@ -58,6 +58,8 @@ struct ChefActivityAttributes: Codable, Hashable, Sendable {
     var openLink: URL
 }
 
-#if os(iOS)
+#if os(iOS) || os(macOS)
+/// macOS 27.3 is the first Mac with Live Activities (in the menu bar).
+@available(macOS 27.3, *)
 extension ChefActivityAttributes: ActivityAttributes {}
 #endif

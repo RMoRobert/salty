@@ -2,7 +2,7 @@
 //  ChefStepIntents.swift
 //  Salty
 //
-//  The Next and Previous buttons on the Chef View Live Activity. iOS only.
+//  The Next and Previous buttons on the Chef View Live Activity. iOS, and macOS 27.3 or later.
 //
 //  Compiled into both targets: SaltyLiveActivity names them in `Button(intent:)`, and the app runs
 //  them. A `LiveActivityIntent` runs in the app's process, not the extension's -- the system wakes a
@@ -15,9 +15,10 @@
 //  recipe id. Siri / Shortcuts step commands are their own later phase.
 //
 
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import AppIntents
 
+@available(macOS 27.3, *)
 struct ChefNextStepIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Next Step"
     static let description = IntentDescription("Moves Chef View to the next step.")
@@ -40,6 +41,7 @@ struct ChefNextStepIntent: LiveActivityIntent {
     }
 }
 
+@available(macOS 27.3, *)
 struct ChefPreviousStepIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Previous Step"
     static let description = IntentDescription("Moves Chef View back a step.")

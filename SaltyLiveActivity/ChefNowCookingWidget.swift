@@ -8,6 +8,7 @@
 //  its content (ChefWidgetFeed) and asks for a redraw when it changes.
 //
 
+#if os(iOS)
 import SwiftUI
 import WidgetKit
 
@@ -32,3 +33,4 @@ struct ChefNowCookingWidget: Widget {
         return families
     }
 }
+#endif

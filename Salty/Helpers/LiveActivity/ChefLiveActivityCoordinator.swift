@@ -2,7 +2,8 @@
 //  ChefLiveActivityCoordinator.swift
 //  Salty
 //
-//  Starts, updates and ends the Chef View Live Activity (Lock Screen and Dynamic Island). iOS only.
+//  Starts, updates and ends the Chef View Live Activity: on iOS the Lock Screen and Dynamic Island, on
+//  macOS 27.3 or later the menu bar.
 //
 //  Lifetime, as decided in FEATURE_PLANS.md ("Chef Live Activity"):
 //  - Chef View appearing starts one, showing the step Chef View shows. One at a time: the Chef View
@@ -18,11 +19,16 @@
 //
 //  Unlike `ChefExternalDisplayCoordinator`, the activity outlives Chef View on purpose.
 //
-//  It also feeds the Now Cooking widget (ChefWidgetFeed): every recipe opened in Chef View goes on the
-//  widget's recent list, and whatever the activity shows, the widget shows too.
+//  The Mac follows the same rules, plus two: quitting Salty ends the activity (`endForQuit`, from the
+//  app delegate), and one found at launch is ended rather than restored. Quitting a Mac app is the
+//  cook's own choice, where iOS killing a suspended app isn't, so nothing outlives the app there.
+//
+//  On iOS it also feeds the Now Cooking widget (ChefWidgetFeed): every recipe opened in Chef View goes
+//  on the widget's recent list, and whatever the activity shows, the widget shows too. The Mac has no
+//  Now Cooking widget yet.
 //
 
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import ActivityKit
 import Foundation
 import GRDB
@@ -30,6 +36,7 @@ import OSLog
 import SQLiteData
 import SaltyCore
 
+@available(macOS 27.3, *)
 @MainActor
 @Observable
 final class ChefLiveActivityCoordinator {
@@ -109,10 +116,16 @@ final class ChefLiveActivityCoordinator {
     @ObservationIgnored @Dependency(\.defaultDatabase) private var database
     @ObservationIgnored private let logger = Logger(subsystem: "Salty", category: "LiveActivity")
 
+    #if os(iOS)
     @ObservationIgnored private let widgetFeed = ChefWidgetFeed()
+    #endif
 
     @ObservationIgnored private var tracked: Tracked? {
-        didSet { widgetFeed.show(cooking: tracked?.widgetCooking) }
+        didSet {
+            #if os(iOS)
+            widgetFeed.show(cooking: tracked?.widgetCooking)
+            #endif
+        }
     }
     /// Watches the tracked recipe's row for edits and deletion.
     @ObservationIgnored private var recipeWatch: Task<Void, Never>?
@@ -134,12 +147,20 @@ final class ChefLiveActivityCoordinator {
         store.onSessionChange = { [weak self] recipeId in
             self?.sessionDidChange(recipeId: recipeId)
         }
+        #if os(iOS)
         restoreTask = Task {
             await restoreRunningActivities()
             // A step the widget kept from a previous run with no activity left behind it.
             if tracked == nil { widgetFeed.show(cooking: nil) }
         }
         Task { await refreshWidgetRecipes() }
+        #else
+        // Normally `endForQuit` already took it down; this catches a crash or a forced quit.
+        for activity in Activity<ChefActivityAttributes>.activities {
+            logger.info("Ending a Chef View Live Activity left from a previous run")
+            end(activityId: activity.id)
+        }
+        #endif
     }
 
     /// Whether to show an activity at all: the in-app setting and the system's switch.
@@ -151,13 +172,18 @@ final class ChefLiveActivityCoordinator {
 
     func chefViewAppeared(recipe: Recipe, scaleFactor: Double) {
         visibleChefViews[recipe.id, default: 0] += 1
+        #if os(iOS)
         // The widget's recent list doesn't depend on the Live Activity setting.
         widgetFeed.chefViewOpened(
             recipeId: recipe.id,
             name: recipe.name,
             openLink: SaltyURL.chefView(recipeId: recipe.id, scale: scaleFactor).url
         )
-        guard isEnabled else { return }
+        #endif
+        guard isEnabled else {
+            logger.info("No Chef View Live Activity: in-app setting \(ChefLiveActivitySettings.isEnabled), system switch \(ActivityAuthorizationInfo().areActivitiesEnabled)")
+            return
+        }
 
         let navigator = ChefStepNavigator(directions: recipe.directions)
         // Nothing to step through, nothing worth a Lock Screen banner.
@@ -280,6 +306,7 @@ final class ChefLiveActivityCoordinator {
 
     // MARK: - Launch
 
+    #if os(iOS)
     /// Rebuilds progress from an activity a killed process left running, or ends it. See the file
     /// header; the rule is in FEATURE_PLANS.md ("The activity is the snapshot").
     private func restoreRunningActivities() async {
@@ -357,6 +384,27 @@ final class ChefLiveActivityCoordinator {
             logger.error("Couldn't check the Now Cooking widget's recipes: \(error)")
         }
     }
+    #endif
+
+    #if os(macOS)
+    // MARK: - Quit
+
+    /// Whether quitting has an activity to take down, so a plain quit doesn't wait on anything.
+    var hasActivity: Bool {
+        tracked != nil || !Activity<ChefActivityAttributes>.activities.isEmpty
+    }
+
+    /// Ends every Chef View activity and returns once ActivityKit has, so the menu bar doesn't keep a
+    /// step for an app that's gone. Called by the app delegate while the quit waits.
+    func endForQuit() async {
+        let others = Activity<ChefActivityAttributes>.activities.map(\.id).filter { $0 != tracked?.activityId }
+        endTracked()
+        for id in others {
+            end(activityId: id)
+        }
+        await activityCalls?.value
+    }
+    #endif
 
     // MARK: - ActivityKit
 
@@ -386,6 +434,7 @@ final class ChefLiveActivityCoordinator {
             )
             recipeChangedWhileVisible = false
             watchRecipe(id: recipe.id)
+            logger.info("Started the Chef View Live Activity for \(recipe.id)")
         } catch {
             // Off in Settings ▸ Salty, unsupported on this device, or too many activities.
             logger.error("Couldn't start the Chef View Live Activity: \(error)")
@@ -451,6 +500,7 @@ final class ChefLiveActivityCoordinator {
 /// The ActivityKit calls, off the main actor. `Activity` isn't Sendable, so the main actor can't hand
 /// one it holds to ActivityKit's async methods; each call looks the activity up by id instead, which
 /// gives it a reference of its own.
+@available(macOS 27.3, *)
 private enum ActivityCalls {
     nonisolated static func update(
         activityId: String,

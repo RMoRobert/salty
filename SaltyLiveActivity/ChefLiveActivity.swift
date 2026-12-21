@@ -2,7 +2,8 @@
 //  ChefLiveActivity.swift
 //  SaltyLiveActivity
 //
-//  The Chef View Live Activity: the current cooking step on the Lock Screen and in the Dynamic Island.
+//  The Chef View Live Activity: the current cooking step on the Lock Screen and in the Dynamic Island,
+//  and in the menu bar on a Mac (macOS 27.3), which uses the compact presentation in limited width.
 //  Draws only what the app put in the activity's content (ChefActivityAttributes); it does not directly
 //  read the DB. A tap opens Chef View on that recipe through the link the app supplied.
 //
@@ -48,9 +49,9 @@ struct ChefLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                ChefActivityIcon()
+                ChefActivityCompactLeading(state: context.state)
             } compactTrailing: {
-                ChefActivityProgressText(state: context.state, isCompact: true)
+                ChefActivityCompactTrailing(state: context.state)
             } minimal: {
                 ChefActivityMinimalView(state: context.state)
             }

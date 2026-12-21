@@ -16,7 +16,7 @@
 		D47F900B2DF35EEA00A64304 /* Credits.rtf in Resources */ = {isa = PBXBuildFile; fileRef = D47F900A2DF35EEA00A64304 /* Credits.rtf */; };
 		D48AB7422F20966800184122 /* UUIDV7 in Frameworks */ = {isa = PBXBuildFile; productRef = D48AB7412F20966800184122 /* UUIDV7 */; };
 		D4A5E00D2F1000000000B00D /* SaltyShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D4A5E0032F1000000000B003 /* SaltyShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		D4B1A0012F2000000000C001 /* SaltyLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D4B1A0032F2000000000C003 /* SaltyLiveActivity.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D4B1A0012F2000000000C001 /* SaltyLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D4B1A0032F2000000000C003 /* SaltyLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D4C0DE032F0000000000AA03 /* SaltyCore in Frameworks */ = {isa = PBXBuildFile; productRef = D4C0DE022F0000000000AA02 /* SaltyCore */; };
 		D4C0DE052F0000000000AA05 /* SaltyCoreApple in Frameworks */ = {isa = PBXBuildFile; productRef = D4C0DE042F0000000000AA04 /* SaltyCoreApple */; };
 		D4CF1AFF2FDF1B5000870E9D /* AGENTS.md in Resources */ = {isa = PBXBuildFile; fileRef = D4CF1AFE2FDF1B4700870E9D /* AGENTS.md */; };
@@ -615,7 +615,6 @@
 		};
 		D4B1A00C2F2000000000C00C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			platformFilter = ios;
 			target = D4B1A0082F2000000000C008 /* SaltyLiveActivity */;
 			targetProxy = D4B1A0022F2000000000C002 /* PBXContainerItemProxy */;
 		};
@@ -680,8 +679,8 @@
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
-				SALTY_BUILD = 75;
-				SALTY_VERSION = 3.5.0;
+				SALTY_BUILD = 76;
+				SALTY_VERSION = 3.5.1;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -739,8 +738,8 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
-				SALTY_BUILD = 75;
-				SALTY_VERSION = 3.5.0;
+				SALTY_BUILD = 76;
+				SALTY_VERSION = 3.5.1;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
@@ -786,6 +785,7 @@
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Used only while Voice Commands are enabled in Chef View. Enabling allows app to hear commands such as \"next\" or \"go back.\"";
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=macosx*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
@@ -856,6 +856,7 @@
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Used only while Voice Commands are enabled in Chef View. Enabling allows app to hear commands such as \"next\" or \"go back.\"";
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphonesimulator*]" = YES;
+				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=macosx*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
@@ -1072,12 +1073,15 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_ENTITLEMENTS = SaltyLiveActivity/SaltyLiveActivity.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = SaltyLiveActivity/SaltyLiveActivity.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = SaltyLiveActivity/SaltyLiveActivity.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(SALTY_BUILD)";
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 56L8942MP2;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SaltyLiveActivity/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Salty;
@@ -1086,13 +1090,18 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 27.3;
 				MARKETING_VERSION = "$(SALTY_VERSION)";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.inuvro.salty-dev.liveactivity";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SALTY_APP_GROUP = "group.com.inuvro.salty-dev";
-				SDKROOT = iphoneos;
+				SDKROOT = auto;
 				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
@@ -1106,12 +1115,15 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_ENTITLEMENTS = SaltyLiveActivity/SaltyLiveActivity.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = SaltyLiveActivity/SaltyLiveActivity.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = SaltyLiveActivity/SaltyLiveActivity.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(SALTY_BUILD)";
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 56L8942MP2;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SaltyLiveActivity/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Salty;
@@ -1120,13 +1132,18 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 27.3;
 				MARKETING_VERSION = "$(SALTY_VERSION)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.inuvro.salty.liveactivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SALTY_APP_GROUP = group.com.inuvro.salty;
-				SDKROOT = iphoneos;
+				SDKROOT = auto;
 				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;

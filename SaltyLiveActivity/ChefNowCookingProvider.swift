@@ -6,6 +6,7 @@
 //  entry when its step goes stale; anything else that changes, the app asks WidgetKit to reload for.
 //
 
+#if os(iOS)
 import WidgetKit
 
 struct ChefNowCookingProvider: TimelineProvider {
@@ -30,3 +31,4 @@ struct ChefNowCookingProvider: TimelineProvider {
         completion(Timeline(entries: entries, policy: .never))
     }
 }
+#endif

@@ -24,7 +24,12 @@ struct SaltyApp: App {
     /// which lives outside this environment, observes the same progress.
     @State private var chefSessionStore = ChefViewSessionStore.shared
 
-    // No app delegate: the external-display (AirPlay / HDMI) scene — the one scene role SwiftUI
+    #if os(macOS)
+    /// Holds a quit open while the Chef View Live Activity leaves the menu bar; see SaltyAppDelegate.
+    @NSApplicationDelegateAdaptor(SaltyAppDelegate.self) private var appDelegate
+    #endif
+
+    // No app delegate on iOS: the external-display (AirPlay / HDMI) scene — the one scene role SwiftUI
     // can't declare — is claimed declaratively by the UIApplicationSceneManifest in Info.plist,
     // which names ExternalDisplaySceneDelegate for it. Verified: with the manifest present, UIKit
     // never consults a delegate's configurationForConnecting for that role, so an adaptor here
@@ -82,10 +87,13 @@ struct SaltyApp: App {
                 let backupManager = DatabaseBackupManager()
                 backupManager.createBackupIfNeeded()
 
-#if os(iOS)
+#if os(iOS) || os(macOS)
                 // Keeps the Chef View Live Activity in step with cooking progress, and restores (or
-                // ends) one a previous run left on the Lock Screen. Needs the database, so here.
-                ChefLiveActivityCoordinator.shared.start()
+                // ends) one a previous run left behind. Needs the database, so here. The Mac has Live
+                // Activities (in the menu bar) from 27.3.
+                if #available(macOS 27.3, *) {
+                    ChefLiveActivityCoordinator.shared.start()
+                }
 #endif
             } catch {
                 // Log the error but don't crash the app

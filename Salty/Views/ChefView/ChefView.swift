@@ -22,11 +22,9 @@ struct ChefView: View {
     @Environment(\.dismiss) private var dismiss
     /// This view's claim on the display staying awake; see `ScreenSleepBlocker`.
     @State private var sleepHold: ScreenSleepBlocker.Hold?
-    #if os(iOS)
     /// Whether this view has told the Live Activity coordinator it's on screen, so a repeated
     /// `onAppear` doesn't count it twice.
     @State private var isShownToLiveActivity = false
-    #endif
 
     @AppStorage(ChefViewDisplayStyle.storageKey) private var displayStyle: ChefViewDisplayStyle = .continuous
     @AppStorage(ChefViewTextSize.storageKey) private var textSizeLevel = ChefViewTextSize.defaultLevel
@@ -56,6 +54,17 @@ struct ChefView: View {
 
     /// At compact width the directions take the whole screen and the ingredients move to a drawer:
     /// ingredients matter early, directions dominate mid-cook.
+    /// Tells the Live Activity coordinator this Chef View is on screen (the Lock Screen / Dynamic Island
+    /// / Mac menu bar activity, which can outlive this view), once its recipe is loaded. At most once
+    /// per appearance.
+    private func showToLiveActivity() {
+        #if os(iOS) || os(macOS)
+        guard #available(macOS 27.3, *), !isShownToLiveActivity, let recipe = viewModel.recipe else { return }
+        isShownToLiveActivity = true
+        ChefLiveActivityCoordinator.shared.chefViewAppeared(recipe: recipe, scaleFactor: viewModel.scaleFactor)
+        #endif
+    }
+
     private var isCompact: Bool {
         #if os(macOS)
         false
@@ -122,13 +131,12 @@ struct ChefView: View {
                 ChefViewLaunch(recipeId: viewModel.recipeId, scalePercent: viewModel.scaleFactor)
             )
             #endif
-            #if os(iOS)
-            // The Lock Screen / Dynamic Island activity; it can outlive this view (see the coordinator).
-            if !isShownToLiveActivity, let recipe = viewModel.recipe {
-                isShownToLiveActivity = true
-                ChefLiveActivityCoordinator.shared.chefViewAppeared(recipe: recipe, scaleFactor: viewModel.scaleFactor)
-            }
-            #endif
+            showToLiveActivity()
+        }
+        // A Chef View built from a recipe id (the Mac's Chef View window) loads its recipe after it
+        // appears, so the Live Activity hears about it then.
+        .onChange(of: viewModel.recipe?.id) {
+            showToLiveActivity()
         }
         .onDisappear {
             speaker.stop()
@@ -139,8 +147,8 @@ struct ChefView: View {
             #if !os(macOS)
             ChefExternalDisplayCoordinator.shared.chefViewDisappeared(recipeId: viewModel.recipeId)
             #endif
-            #if os(iOS)
-            if isShownToLiveActivity {
+            #if os(iOS) || os(macOS)
+            if #available(macOS 27.3, *), isShownToLiveActivity {
                 isShownToLiveActivity = false
                 ChefLiveActivityCoordinator.shared.chefViewDisappeared(recipeId: viewModel.recipeId)
             }
@@ -197,6 +205,9 @@ struct ChefView: View {
                 systemImage: "list.number",
                 description: Text("No directions in this recipe.")
             )
+            // Fill the window like the other states do; left at its own size it shrank the whole
+            // view to a band across the middle of the Mac window, with blank window above and below.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             HStack(spacing: 0) {
                 if !isCompact {
